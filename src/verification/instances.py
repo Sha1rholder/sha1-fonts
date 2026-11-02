@@ -47,7 +47,10 @@ def check_instance(
 		latin.check_one(instance, base, job["family"], position)
 	quotes = TTFont(job["quotes"]) if job.get("quotes") else None
 	styles.check_style_sources(job, base, cjk, quotes)
-	latin.check_em_dash(instance, base, position)
+	em_dash = TTFont(job["em_dash"]) if job.get("em_dash") else base
+	latin.check_em_dash(instance, em_dash, position)
+	if em_dash is not base:
+		em_dash.close()
 	if quotes is not None:
 		latin.check_quotes(instance, quotes, job["family"], position)
 	if job["family"] == "sans" and 0x6C in cmap:

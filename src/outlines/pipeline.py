@@ -42,7 +42,8 @@ def patch_master(job: BuildJob, donors) -> None:
 	target.em = base.em
 	target.is_quadratic = True
 	punctuation.patch_cjk(target, cjk, job)
-	latin.patch_latin(target, base, cjk, quotes, job)
+	em_dash = fontforge.open(job["em_dash"]) if job.get("em_dash") else base
+	latin.patch_latin(target, base, cjk, quotes, job, em_dash)
 	custom.patch_o(target, base, job)
 	glyphs = {glyph.unicode: glyph for glyph in target.glyphs()}
 	for codepoint in job["slanted_codepoints"]:
@@ -60,6 +61,8 @@ def patch_master(job: BuildJob, donors) -> None:
 		json.dumps(result, sort_keys=True) + "\n", encoding="ascii"
 	)
 	target.close()
+	if em_dash is not base:
+		em_dash.close()
 	base.close()
 	if quotes is not None:
 		quotes.close()

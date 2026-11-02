@@ -25,6 +25,11 @@ def check_intermediate(
 		variable_path(config["source"], jobs[0]["italic"]),
 		(0x31, 0x3E, 0x4F, 0x7C, 0x2014, 0x2026),
 	)
+	em_dash = (
+		subset_font(variable_path("Noto_Sans"), (0x2014,))
+		if jobs[0]["family"] == "mono"
+		else source
+	)
 	cjk = subset_font(variable_path(config["cjk"]), (0x4E2D,))
 	count = 0
 	for low, high in pairwise(weights):
@@ -74,12 +79,19 @@ def check_intermediate(
 				latin.check_bar(instance, base, position)
 				if 0x31 in best_cmap(instance):
 					latin.check_one(instance, base, jobs[0]["family"], position)
-				latin.check_em_dash(instance, base, position)
+				with instantiateVariableFont(
+					em_dash,
+					{"wght": (low + high) / 2, "wdth": (narrow + wide) / 2},
+					inplace=False,
+				) as dash_base:
+					latin.check_em_dash(instance, dash_base, position)
 				latin.check_ellipsis(instance, base, cjk, position)
 			instance.close()
 			count += 1
 	for master in masters.values():
 		master.close()
+	if em_dash is not source:
+		em_dash.close()
 	source.close()
 	cjk.close()
 	return count

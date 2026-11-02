@@ -37,6 +37,11 @@ def prepare_jobs(
 		if key != "serif"
 		else None
 	)
+	em_dash = (
+		sources.subset_font(variable_path("Noto_Sans"), (0x2014,))
+		if key == "mono"
+		else None
+	)
 	style_source = base
 	jobs: list[BuildJob] = []
 	for weight, weight_name in WEIGHTS.items():
@@ -80,8 +85,14 @@ def prepare_jobs(
 				quote_path = work / f"quotes-{stem}.ttf"
 				sources.instantiate(quotes, weight, width, quote_path)
 				job["quotes"] = str(quote_path)
+			if em_dash is not None:
+				dash_path = work / f"em-dash-{stem}.ttf"
+				sources.instantiate(em_dash, weight, width, dash_path)
+				job["em_dash"] = str(dash_path)
 			jobs.append(job)
 	base.close()
+	if em_dash is not None:
+		em_dash.close()
 	if quotes is not None:
 		quotes.close()
 	return jobs

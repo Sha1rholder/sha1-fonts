@@ -8,12 +8,12 @@ dependencies = ["fonttools"]
 [project.optional-dependencies]
 web = ["fonttools[woff]"]
 
+[tool.ruff.format]
+indent-style = "tab"
+
 [tool.uv]
 package = false
 
 [[tool.uv.index]]
 url = "https://pypi.org/simple"
 default = true
-
-[tool.ruff.format]
-indent-style = "tab"

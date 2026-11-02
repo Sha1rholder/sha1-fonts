@@ -202,7 +202,7 @@ def flag_one(glyph, angle, family):
 	glyph.width = width
 
 
-def patch_latin(target, base, cjk, quotes, job: BuildJob) -> None:
+def patch_latin(target, base, cjk, quotes, job: BuildJob, em_dash) -> None:
 	"""按家族选择拉丁补丁供体并执行对应修改"""
 	for codepoint in (0x2D, 0x2026):
 		glyph = transforms.copy_glyph(target, base, codepoint)
@@ -210,7 +210,7 @@ def patch_latin(target, base, cjk, quotes, job: BuildJob) -> None:
 		if codepoint == 0x2026:
 			fit_ellipsis(glyph, cjk[job["punctuation_top_reference"]].width)
 	mark_bar(transforms.copy_glyph(target, base, 0x7C), base)
-	mark_em_dash(transforms.copy_glyph(target, base, 0x2014))
+	mark_em_dash(transforms.copy_glyph(target, em_dash, 0x2014))
 	dot_zero(transforms.copy_glyph(target, base, 0x30), base[0x2E])
 	flag_one(
 		transforms.copy_glyph(target, base, 0x31), job["italic_angle"], job["family"]

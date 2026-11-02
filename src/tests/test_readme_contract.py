@@ -301,12 +301,12 @@ class ReadmeContractTests(unittest.TestCase):
 					with self.assertRaisesRegex(AssertionError, "Bar full height"):
 						check_bar(patch, base, "old length")
 
-	def test_mono_em_dash_uses_mono(self):
-		"""确认Mono保留本家族破折号及等宽步进并拒绝Sans来源"""
+	def test_mono_em_dash_uses_sans(self):
+		"""确认Mono使用Sans破折号的原始步进并拒绝等宽来源"""
 		with (
 			regular_instance(font_path(FAMILIES["mono"])) as patch,
-			regular_instance(variable_path("Noto_Sans_Mono")) as source,
-			regular_instance(variable_path("Noto_Sans")) as wrong,
+			regular_instance(variable_path("Noto_Sans")) as source,
+			regular_instance(variable_path("Noto_Sans_Mono")) as wrong,
 		):
 			check_em_dash(patch, source, "regular")
 			name = best_cmap(patch)[0x2014]
@@ -333,7 +333,11 @@ class ReadmeContractTests(unittest.TestCase):
 				with (
 					self.subTest(family=key, italic=italic),
 					regular_instance(font_path(config, italic)) as patch,
-					regular_instance(variable_path(config["source"], italic)) as base,
+					regular_instance(
+						variable_path(
+							"Noto_Sans" if key == "mono" else config["source"], italic
+						)
+					) as base,
 				):
 					check_em_dash(patch, base, "regular")
 					replace_glyph(patch, base, 0x2014)

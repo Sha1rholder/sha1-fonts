@@ -54,7 +54,7 @@ Sha1 Sans Mono = Sha1 Sans Mono Patch + Noto Sans Mono + Noto Sans SC
 - `l`: Noto Sans Mono去掉左下角的横
 - `1`: Noto Sans Mono顶部加实心三角flag，底部横线稍微缩短
 - `|`: Noto Sans Mono加长占满高度，中间加个实心小圆点
-- `—`: Noto Sans Mono中间加个实心小圆点
+- `—`: Noto Sans中间加个实心小圆点
 - `：` `；` `！` `？`: Noto Sans SC小圆点改成空心圆，外径接近同字重`，`的实心点头宽度
 - `！` `？`: 主体上移且空心圆点下移
 - `，` `；` `！` `？`: 实心部分加粗使其匹配空心圆点的视觉重量

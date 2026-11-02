@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 EPOCH = 3856896000
-OUTLINE_DESIGN_VERSION = 10
+OUTLINE_DESIGN_VERSION = 11
 WEIGHTS = {
 	100: "Thin",
 	200: "ExtraLight",
@@ -46,6 +46,7 @@ class BuildJob(TypedDict):
 	base: str
 	cjk: str
 	quotes: NotRequired[str]
+	em_dash: NotRequired[str]
 	italic: bool
 	codepoints: list[int]
 	slanted_codepoints: list[int]
