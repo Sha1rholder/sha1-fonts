@@ -94,6 +94,7 @@ def master_font(job: BuildJob, config: FamilyConfig, original: TTFont) -> TTFont
 	)
 	os2 = cast(Any, original["OS/2"])
 	fb.setupOS2(
+		version=4,
 		sTypoAscender=os2.sTypoAscender,
 		sTypoDescender=os2.sTypoDescender,
 		sTypoLineGap=os2.sTypoLineGap,

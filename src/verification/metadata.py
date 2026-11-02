@@ -108,6 +108,7 @@ def check_font(font, key, config, italic, family_jobs, postscript_names):
 			raise AssertionError(f"Missing name record: {key} {name_id}")
 		require(debug_name.startswith("Sha1"), f"Derived naming: {key} {name_id}")
 	os2 = cast(Any, font["OS/2"])
+	require(os2.version >= 4, f"OS/2 version: {label}")
 	require(
 		os2.fsType == 0 and bool(os2.fsSelection & 1) == italic,
 		f"Embedding/italic flags: {label}",
