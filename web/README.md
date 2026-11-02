@@ -9,9 +9,9 @@
 从仓库根目录运行，首次使用需要先生成Patch：
 
 ```sh
-uv run --project src python src/main.py build
-uv run --project src --extra web python web/build.py
-uv run --project src python -m http.server 8766 --bind 127.0.0.1 --directory dist
+uv run python src/main.py build
+uv run --extra web python web/build.py
+uv run python -m http.server 8766 --bind 127.0.0.1 --directory dist
 ```
 
 打开[本地展示页](http://127.0.0.1:8766/)
@@ -43,7 +43,7 @@ uv run --project src python -m http.server 8766 --bind 127.0.0.1 --directory dis
 ## 验证
 
 ```sh
-uv run --project src --extra web python -m unittest discover -s web/tests
+uv run --extra web python -m unittest discover -s web/tests
 ```
 
 测试验证真实WOFF2的覆盖、轴、补丁字形与来源一致性和许可证。浏览器中检查输入、主题、中文输入法、断网重试及移动布局；开发者预览与字体回归页保持原状
@@ -51,7 +51,7 @@ uv run --project src --extra web python -m unittest discover -s web/tests
 可启动独立的浏览器验收服务，不影响正常预览或部署产物：
 
 ```sh
-uv run --project src --extra web python web/tests/browser_server.py
+uv run --extra web python web/tests/browser_server.py
 ```
 
 在`http://127.0.0.1:8767/`后选择`variable/`、`static/`、`none/`、`slow/`、`failure/`或`noapi/`

@@ -9,6 +9,7 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Any, cast
 
 from fontTools import __version__, subset
 from fontTools.fontBuilder import FontBuilder
@@ -77,11 +78,18 @@ def chunks_for(codepoints, seed, patch=False):
 	return chunks + list(buckets.values())
 
 
+def best_cmap(font: TTFont) -> dict[int, str]:
+	"""取得Unicode映射，缺失时立即终止构建或验证"""
+	cmap = font.getBestCmap()
+	if cmap is None:
+		raise ValueError("Font has no Unicode cmap")
+	return cmap
+
+
 def encode_subset(path, points):
-	options = subset.Options()
+	options = subset.Options(name_languages=["*"])
 	options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14, 16, 17, 25]
 	options.name_legacy = True
-	options.name_languages = ["*"]
 	with TTFont(path, recalcTimestamp=False) as font:
 		expected_axes = {
 			axis.axisTag: (axis.minValue, axis.maxValue) for axis in font["fvar"].axes
@@ -95,9 +103,7 @@ def encode_subset(path, points):
 				table.cmap = {
 					point: name for point, name in table.cmap.items() if point in points
 				}
-		assert set(font.getBestCmap()) == set(points), (
-			f"Subset coverage mismatch: {path}"
-		)
+		assert set(best_cmap(font)) == set(points), f"Subset coverage mismatch: {path}"
 		assert expected_axes == {
 			axis.axisTag: (axis.minValue, axis.maxValue) for axis in font["fvar"].axes
 		}
@@ -112,7 +118,7 @@ def build_source(task):
 	path = Path(path)
 	source_hash = hashlib.sha256(path.read_bytes()).hexdigest()
 	with TTFont(path) as font:
-		points = set(font.getBestCmap())
+		points = set(best_cmap(font))
 		axes = {
 			axis.axisTag: [axis.minValue, axis.maxValue] for axis in font["fvar"].axes
 		}
@@ -188,7 +194,8 @@ def coverage_guard(points, width):
 	)
 	builder.setupPost(keepGlyphNames=False)
 	builder.font.recalcTimestamp = False
-	builder.font["head"].created = builder.font["head"].modified = EPOCH
+	head = cast(Any, builder.font["head"])
+	head.created = head.modified = EPOCH
 	builder.font.flavor = "woff2"
 	# 避免浏览器WOFF2解码器拒绝大量重复组件的glyf变换
 	builder.font.flavorData = WOFF2FlavorData(transformedTables=set())
@@ -203,10 +210,10 @@ def main():
 			path = font_path(config, italic)
 			if not path.is_file():
 				raise SystemExit(
-					"Missing Patch fonts. Run: uv run --project src python src/main.py build"
+					"Missing Patch fonts. Run: uv run python src/main.py build"
 				)
 			with TTFont(path) as font:
-				if set(font.getBestCmap()) != set(patch_codepoints(config, italic)):
+				if set(best_cmap(font)) != set(patch_codepoints(config, italic)):
 					raise SystemExit(
 						f"Patch character set is stale: {path}. Rebuild the fonts first."
 					)

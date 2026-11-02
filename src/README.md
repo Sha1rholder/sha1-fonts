@@ -9,15 +9,17 @@
 从仓库根目录运行：
 
 ```sh
-uv run --project src python src/main.py
-uv run --project src python -m unittest discover -s src/tests -t src
+uv run python src/main.py
+uv run python -m unittest discover -s src/tests -t src
 ```
 
 构建需要`uv 0.13.0`以上和带Python脚本支持的FontForge。构建进程调用`PATH`中的`fontforge`，普通Python环境只需安装fontTools，无需安装FontForge的Python模块
 
+项目要求Python 3.12以上，`uv`在仓库根目录创建`.venv`，可通过`--python /usr/bin/python3`选择系统解释器。Fedora的软件包版FontForge使用系统Python，其他安装来源需分别核对。项目依赖仍隔离安装在虚拟环境中，FontForge轮廓处理仍由独立进程执行。系统Python升级后，运行`uv sync --extra web --python /usr/bin/python3`重建环境并同步依赖
+
 ```sh
-uv run --project src python src/main.py verify
-uv run --project src python src/main.py --reuse-outlines
+uv run python src/main.py verify
+uv run python src/main.py --reuse-outlines
 ```
 
 中间供体、轮廓JSON、任务文件和FontForge日志位于`temp/build/`。轻量补丁位于`Sha1/patch/`，完整字体位于`Sha1/complete/`，清单、验证报告和派生字体许可证分别位于`Sha1/manifest.json`、`Sha1/verification.json`和`Sha1/OFL.txt`
@@ -171,7 +173,6 @@ FontForge导出原始二次曲线节点，fontTools按相同点序构建TrueType
 代码检查从`src/`运行：
 
 ```sh
-cd src
 ty check && ruff check . --fix && ruff format .
 ```
 
@@ -180,7 +181,7 @@ ty check && ruff check . --fix && ruff format .
 从仓库根目录启动服务：
 
 ```sh
-uv run --project src python -m http.server 8765 --bind 127.0.0.1
+uv run python -m http.server 8765 --bind 127.0.0.1
 ```
 
 打开[预览页面](http://127.0.0.1:8765/preview.html)或[样式回归页面](http://127.0.0.1:8765/src/tests/styles.html)。回归页面通过iframe加载真实预览，展示普通、Italic、Bold和Bold Italic样式，并转发字体合成和可变设置开关

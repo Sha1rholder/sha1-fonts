@@ -2,16 +2,12 @@
 
 import io
 import json
-import sys
 import unittest
-from pathlib import Path
 
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from build import OUTPUT, WEB, SampleText, chunks_for, ranges
+from web.build import OUTPUT, WEB, SampleText, best_cmap, chunks_for, ranges
 
 
 class WebAssets(unittest.TestCase):
@@ -27,7 +23,7 @@ class WebAssets(unittest.TestCase):
 					data = (OUTPUT / chunk["file"]).read_bytes()
 					self.assertEqual(len(data), chunk["bytes"])
 					with TTFont(io.BytesIO(data)) as font:
-						points = set(font.getBestCmap())
+						points = set(best_cmap(font))
 						self.assertEqual(ranges(points), chunk["ranges"])
 						self.assertFalse(seen & points)
 						seen.update(points)
@@ -75,8 +71,8 @@ class WebAssets(unittest.TestCase):
 						patch_instance = instantiateVariableFont(
 							patch, {"wght": weight, "wdth": width}, inplace=False
 						)
-						for point, name in web_instance.getBestCmap().items():
-							original = patch_instance.getBestCmap()[point]
+						for point, name in best_cmap(web_instance).items():
+							original = best_cmap(patch_instance)[point]
 							self.assertEqual(
 								web_instance["hmtx"].metrics[name],
 								patch_instance["hmtx"].metrics[original],
@@ -106,10 +102,10 @@ class WebAssets(unittest.TestCase):
 			for point in range(start, end + 1)
 		}
 		with TTFont(OUTPUT / self.manifest["guard"]["file"]) as font:
-			self.assertEqual(set(font.getBestCmap()), points)
+			self.assertEqual(set(best_cmap(font)), points)
 			self.assertTrue(any(table.format == 12 for table in font["cmap"].tables))
 			self.assertEqual(
-				{font["hmtx"].metrics[name][0] for name in font.getBestCmap().values()},
+				{font["hmtx"].metrics[name][0] for name in best_cmap(font).values()},
 				{400},
 			)
 			self.assertLess(self.manifest["guard"]["bytes"], 100_000)

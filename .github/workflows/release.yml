@@ -31,13 +31,12 @@ jobs:
           lfs: true
           persist-credentials: false
 
-      - name: Set up uv and Python
+      - name: Set up uv
         uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           version: 0.13.0
-          python-version: "3.15"
           enable-cache: true
-          cache-dependency-glob: src/uv.lock
+          cache-dependency-glob: uv.lock
 
       - name: Install FontForge, HarfBuzz, and 7-Zip
         run: |
@@ -45,13 +44,13 @@ jobs:
           sudo apt-get install --no-install-recommends -y fontforge libharfbuzz-bin 7zip jq
 
       - name: Install locked Python dependencies
-        run: uv sync --frozen --project src
+        run: uv sync --frozen
 
       - name: Build and verify fonts
-        run: uv run --frozen --project src python src/main.py build
+        run: uv run --frozen python src/main.py build
 
       - name: Run regression tests
-        run: uv run --frozen --project src python -m unittest discover -s src/tests -t src
+        run: uv run --frozen python -m unittest discover -s src/tests -t src
 
       - name: Package and publish release
         env:

@@ -35,19 +35,19 @@ def local_fixture(static=False):
 		entries.append(
 			{"names": font["local"], "data": base64.b64encode(data).decode()}
 		)
-	return """(() => {
+	return f"""(() => {{
 		const Native = window.FontFace;
-		const entries = %s;
-		window.FontFace = class extends Native {
-			constructor(name, source, options) {
-				if (typeof source === 'string' && source.startsWith('local(')) {
+		const entries = {json.dumps(entries)};
+		window.FontFace = class extends Native {{
+			constructor(name, source, options) {{
+				if (typeof source === 'string' && source.startsWith('local(')) {{
 					const entry = entries.find(entry => entry.names.some(name => source.includes(JSON.stringify(name))));
 					if (entry) source = Uint8Array.from(atob(entry.data), char => char.charCodeAt(0));
-				}
+				}}
 				super(name, source, options);
-			}
-		};
-	})();""" % json.dumps(entries)
+			}}
+		}};
+	}})();"""
 
 
 FIXTURES = {
