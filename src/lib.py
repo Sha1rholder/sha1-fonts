@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 EPOCH = 3856896000
-OUTLINE_DESIGN_VERSION = 11
+OUTLINE_DESIGN_VERSION = 12
 WEIGHTS = {
 	100: "Thin",
 	200: "ExtraLight",
@@ -154,8 +154,9 @@ def style_name(weight: int, width: float, italic: bool = False) -> str:
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / "Noto"
-TEMP = ROOT / "temp" / "build"
 DIST = ROOT / "Sha1"
+TEMP_ROOT = DIST / "temp"
+TEMP = TEMP_ROOT / "build"
 PATCH = DIST / "patch"
 COMPLETE = DIST / "complete"
 FONTFORGE_SCRIPT = ROOT / "src" / "main.py"

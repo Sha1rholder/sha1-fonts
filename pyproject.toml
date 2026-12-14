@@ -1,17 +1,14 @@
 [project]
 name = "sha1-fonts"
-version = "0.1.0"
+version = "0.1.1"
 description = "Minimal Noto-derived variable font patches built with FontForge"
-requires-python = ">=3.12"
-dependencies = ["fonttools"]
-
-[project.optional-dependencies]
-web = ["fonttools[woff]"]
+requires-python = ">=3.15"
+dependencies = ["fonttools[woff]"]
 
 [dependency-groups]
 dev = [
-  "ruff>=0.17.3",
-  "ty>=0.0.95",
+  "ruff",
+  "ty",
 ]
 
 [tool.ruff.format]

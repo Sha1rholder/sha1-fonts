@@ -3,7 +3,7 @@
 import math
 from itertools import pairwise
 
-import fontforge  # ty: ignore[unresolved-import]  # 由FontForge的Python运行时提供
+import fontforge  # ty: ignore[import-not-found]  # 由FontForge的Python运行时提供
 
 from lib import BuildJob
 

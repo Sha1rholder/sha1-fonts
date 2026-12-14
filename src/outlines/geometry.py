@@ -2,7 +2,7 @@
 
 import math
 
-import fontforge  # ty: ignore[unresolved-import]  # 由FontForge的Python运行时提供
+import fontforge  # ty: ignore[import-not-found]  # 由FontForge的Python运行时提供
 
 
 def rectangle(left, bottom, right, top):

@@ -1,8 +1,7 @@
-temp*
-/Sha1/
-/dist/
+.local
 
-AGENTS.override.md
+/Sha1
+/dist
 
-.venv/
-__pycache__/
+.venv
+__pycache__

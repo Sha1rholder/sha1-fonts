@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-import fontforge  # ty: ignore[unresolved-import]  # 由FontForge的Python运行时提供
+import fontforge  # ty: ignore[import-not-found]  # 由FontForge的Python运行时提供
 
 from lib import BuildJob
 
@@ -39,6 +39,8 @@ def patch_master(job: BuildJob, donors) -> None:
 	cjk = donors[job["cjk"]]
 	quotes = fontforge.open(job["quotes"]) if job.get("quotes") else None
 	target = fontforge.font()
+	# 默认编码可能是ISO8859-1，会把破折号等字符映射到其他码位
+	target.encoding = "UnicodeFull"
 	target.em = base.em
 	target.is_quadratic = True
 	punctuation.patch_cjk(target, cjk, job)

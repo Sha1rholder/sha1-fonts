@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from lib import ROOT
+from lib import ROOT, TEMP_ROOT
 
 
 class RuntimeBoundaryTests(unittest.TestCase):
@@ -41,8 +41,8 @@ class RuntimeBoundaryTests(unittest.TestCase):
 
 	def test_build_entrypoint_from_another_directory(self):
 		"""确认入口导入不依赖当前工作目录或手工设置模块路径"""
-		(ROOT / "temp").mkdir(exist_ok=True)
-		with tempfile.TemporaryDirectory(dir=ROOT / "temp") as directory:
+		TEMP_ROOT.mkdir(parents=True, exist_ok=True)
+		with tempfile.TemporaryDirectory(dir=TEMP_ROOT) as directory:
 			result = subprocess.run(
 				[
 					"uv",

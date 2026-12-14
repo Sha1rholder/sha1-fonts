@@ -2,13 +2,15 @@
 
 import math
 
-import psMat  # ty: ignore[unresolved-import]  # 由FontForge的Python运行时提供
+import psMat  # ty: ignore[import-not-found]  # 由FontForge的Python运行时提供
 
 
 def copy_glyph(target, source, codepoint):
 	"""复制轮廓和字宽并展开引用"""
 	original = source[codepoint]
-	original.unlinkRef()
+	# 部分FontForge版本每次只展开一个引用，例如省略号的三个句点
+	while original.references:
+		original.unlinkRef()
 	glyph = target.createChar(codepoint)
 	glyph.foreground = original.foreground
 	glyph.width = original.width

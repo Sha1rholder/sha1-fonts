@@ -10,19 +10,19 @@
 
 ```sh
 uv run python src/main.py build
-uv run --extra web python web/build.py
+uv run python web/build.py
 uv run python -m http.server 8766 --bind 127.0.0.1 --directory dist
 ```
 
 打开[本地展示页](http://127.0.0.1:8766/)
 
-修改HTML、CSS或JS后重新运行网页构建。字体子集缓存位于`temp/web-fonts/`，按来源文件、字符集和fontTools版本复用；生成的`dist/`和缓存不提交Git
+修改HTML、CSS或JS后重新运行网页构建。字体子集缓存位于`Sha1/temp/web-fonts/`，按来源文件、字符集和fontTools版本复用；生成的`dist/`和缓存不提交Git
 
 整个`dist/`可直接交给静态托管服务。页面和字体使用相对路径，兼容GitHub Pages项目子路径，许可证在`dist/licenses/`
 
 ## 自动部署
 
-[Pages工作流](../.github/workflows/pages.yml)在`master`分支的网页、构建代码、Noto来源字体或工作流更新后，从GitHub latest release下载`Sha1-Patch.7z`，构建网页、验证网页资产，并将`dist/`部署到GitHub Pages。字体发布工作流成功结束后也会更新网页。PR执行相同的下载、构建与验证，但不部署；也可从Actions页面手动触发，只有`master`分支会部署
+[Pages工作流](../.github/workflows/pages.yml)在`main`分支的网页、构建代码、Noto来源字体或工作流更新后，从GitHub latest release下载`Sha1-Patch.7z`，构建网页、验证网页资产，并将`dist/`部署到GitHub Pages。字体发布工作流成功结束后也会更新网页。PR执行相同的下载、构建与验证，但不部署；也可从Actions页面手动触发，只有`main`分支会部署
 
 首次使用需在仓库Settings → Pages → Build and deployment中将Source设为GitHub Actions
 
@@ -43,7 +43,7 @@ uv run python -m http.server 8766 --bind 127.0.0.1 --directory dist
 ## 验证
 
 ```sh
-uv run --extra web python -m unittest discover -s web/tests
+uv run python -m unittest discover -s web/tests
 ```
 
 测试验证真实WOFF2的覆盖、轴、补丁字形与来源一致性和许可证。浏览器中检查输入、主题、中文输入法、断网重试及移动布局；开发者预览与字体回归页保持原状
@@ -51,7 +51,7 @@ uv run --extra web python -m unittest discover -s web/tests
 可启动独立的浏览器验收服务，不影响正常预览或部署产物：
 
 ```sh
-uv run --extra web python web/tests/browser_server.py
+uv run python web/tests/browser_server.py
 ```
 
 在`http://127.0.0.1:8767/`后选择`variable/`、`static/`、`none/`、`slow/`、`failure/`或`noapi/`

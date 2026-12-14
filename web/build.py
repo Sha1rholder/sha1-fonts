@@ -20,16 +20,18 @@ from fontTools.ttLib.woff2 import WOFF2FlavorData
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 OUTPUT = ROOT / "dist"
-CACHE = ROOT / "temp" / "web-fonts"
 sys.path.insert(0, str(ROOT / "src"))
 from lib import (
 	EPOCH,
 	FAMILIES,
+	TEMP_ROOT,
 	font_path,
 	italic_styles,
 	patch_codepoints,
 	variable_path,
 )
+
+CACHE = TEMP_ROOT / "web-fonts"
 
 
 def ranges(codepoints):

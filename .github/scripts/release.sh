@@ -7,7 +7,7 @@ if [[ ! $release_number =~ ^[1-9][0-9]*$ ]]; then
 	exit 1
 fi
 tag="v${release_number}"
-release_dir="temp/release"
+release_dir="Sha1/temp/release"
 mkdir -p "$release_dir"
 draft_exists=false
 
@@ -58,7 +58,7 @@ gh release upload "$tag" "$release_dir/Sha1-Complete.7z" "$release_dir/Sha1-Patc
 
 # 只有主分支当前提交可更新最新版，避免较慢的旧构建覆盖
 latest=false
-head_sha=$(gh api "repos/${GH_REPO}/commits/master" --jq '.sha')
+head_sha=$(gh api "repos/${GH_REPO}/commits/main" --jq '.sha')
 if [[ $head_sha == "$GITHUB_SHA" ]]; then
 	latest=true
 fi

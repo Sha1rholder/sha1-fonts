@@ -3,11 +3,11 @@ set -euo pipefail
 shopt -s failglob
 
 archiver=$(command -v 7zz || command -v 7z)
-release_dir="$PWD/temp/release"
+release_dir="$PWD/Sha1/temp/release"
 mkdir -p "$release_dir"
 
 for series in Complete Patch; do
-	kind=${series,,}
+	kind=$(printf '%s' "$series" | tr '[:upper:]' '[:lower:]')
 	stage=$(mktemp -d "$release_dir/${kind}.XXXXXX")
 	mkdir -p "$stage/Sha1/$kind"
 	cp Sha1/"$kind"/*.ttf "$stage/Sha1/$kind/"

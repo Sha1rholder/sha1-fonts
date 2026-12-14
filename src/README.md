@@ -15,14 +15,14 @@ uv run python -m unittest discover -s src/tests -t src
 
 构建需要`uv 0.13.0`以上和带Python脚本支持的FontForge。构建进程调用`PATH`中的`fontforge`，普通Python环境只需安装fontTools，无需安装FontForge的Python模块
 
-项目要求Python 3.12以上，`uv`在仓库根目录创建`.venv`，可通过`--python /usr/bin/python3`选择系统解释器。Fedora的软件包版FontForge使用系统Python，其他安装来源需分别核对。项目依赖仍隔离安装在虚拟环境中，FontForge轮廓处理仍由独立进程执行。系统Python升级后，运行`uv sync --extra web --python /usr/bin/python3`重建环境并同步依赖
+项目要求Python 3.15以上，`uv`在仓库根目录创建`.venv`，可通过`--python /usr/bin/python3`选择系统解释器。Fedora的软件包版FontForge使用系统Python，其他安装来源需分别核对。项目依赖仍隔离安装在虚拟环境中，FontForge轮廓处理仍由独立进程执行。系统Python升级后，运行`uv sync --python /usr/bin/python3`重建环境并同步依赖
 
 ```sh
 uv run python src/main.py verify
 uv run python src/main.py --reuse-outlines
 ```
 
-中间供体、轮廓JSON、任务文件和FontForge日志位于`temp/build/`。轻量补丁位于`Sha1/patch/`，完整字体位于`Sha1/complete/`，清单、验证报告和派生字体许可证分别位于`Sha1/manifest.json`、`Sha1/verification.json`和`Sha1/OFL.txt`
+中间供体、轮廓JSON、任务文件和FontForge日志位于`Sha1/temp/build/`。轻量补丁位于`Sha1/patch/`，完整字体位于`Sha1/complete/`，清单、验证报告和派生字体许可证分别位于`Sha1/manifest.json`、`Sha1/verification.json`和`Sha1/OFL.txt`
 
 发布CI构建并验证后，直接计算Patch、完整字体和许可证的文件SHA-256，与GitHub latest release比较；文件集合、字体内容和许可证均未变化时跳过新Release。没有正式Release时正常发布，下载或比较失败时终止流程
 
@@ -108,7 +108,7 @@ Sans和Serif的Italic点零直接使用各自的原生Italic零和句点。只�
 
 独立验证入口为[verification/custom.py](verification/custom.py)中的`check_o`，用fontTools测量实际曲线和填充，核验原生圆环、轮廓方向、空字腔、斜笔长度和端面粗细、斜笔连通、右上留白及步进。命名位置和网格中间位置均执行这些约束
 
-当前`lib.OUTLINE_DESIGN_VERSION`为11，Mono破折号沿用等宽来源的旧轮廓缓存会被拒绝。后续修改设计时应同步更新生成、独立验证与轮廓版本，并完整重建字体
+当前`lib.OUTLINE_DESIGN_VERSION`为12，可能存在码位映射错误或省略号引用未完全展开的旧轮廓缓存会被拒绝。后续修改设计时应同步更新生成、独立验证与轮廓版本，并完整重建字体
 
 ## 构建流程与源码
 
@@ -128,7 +128,7 @@ flowchart TD
     verify --> report[Sha1/verification.json]
 ```
 
-`temp/build/jobs.json`通过`BuildJob`字典连接普通Python进程与FontForge进程。每个输出JSON条目包含`width`和由`[x, y, on_curve]`组成的轮廓
+`Sha1/temp/build/jobs.json`通过`BuildJob`字典连接普通Python进程与FontForge进程。每个输出JSON条目包含`width`和由`[x, y, on_curve]`组成的轮廓
 
 FontForge导出原始二次曲线节点，fontTools按相同点序构建TrueType母版，拒绝拓扑不一致的母版，再生成`fvar`、`gvar`、`HVAR`和`STAT`。命名位置与各自母版一致，中间位置采用相邻网格的双线性插值
 

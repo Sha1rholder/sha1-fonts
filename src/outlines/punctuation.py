@@ -1,7 +1,7 @@
 """修改中文标点的空心圆、实心笔画和括号标记"""
 
-import fontforge  # ty: ignore[unresolved-import]  # 由FontForge的Python运行时提供
-import psMat  # ty: ignore[unresolved-import]  # 由FontForge的Python运行时提供
+import fontforge  # ty: ignore[import-not-found]  # 由FontForge的Python运行时提供
+import psMat  # ty: ignore[import-not-found]  # 由FontForge的Python运行时提供
 
 from lib import BuildJob
 
