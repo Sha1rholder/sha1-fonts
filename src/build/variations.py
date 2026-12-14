@@ -5,7 +5,7 @@ from fontTools.ttLib.tables.TupleVariation import TupleVariation
 from fontTools.varLib.builder import buildVarData, buildVarRegionList, buildVarStore
 from fontTools.varLib.models import normalizeValue
 
-from lib import WEIGHTS, WIDTHS
+from lib import WIDTHS, family_weights
 
 
 def local_support(values, value, limits):
@@ -22,7 +22,7 @@ def local_support(values, value, limits):
 def exact_grid_variations(font, jobs, masters, config):
 	"""用整数网格差分避免多层增量舍入影响同字重来源"""
 	grid = {(job["weight"], job["width"]): master for job, master in zip(jobs, masters)}
-	weights = [weight for weight in WEIGHTS if weight >= config["minimum"]]
+	weights = family_weights(config)
 	widths = list(WIDTHS)
 	terms = []
 	for weight, width in grid:

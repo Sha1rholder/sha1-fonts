@@ -141,6 +141,7 @@ FontForge导出原始二次曲线节点，fontTools按相同点序构建TrueType
 | [lib.py](lib.py) | 家族、字符集、路径、来源实例和许可证 |
 | [build/jobs.py](build/jobs.py)、[build/pipeline.py](build/pipeline.py) | 供体选择、缓存校验和构建编排 |
 | [build/masters.py](build/masters.py)、[build/family.py](build/family.py)、[build/variations.py](build/variations.py) | 补丁母版、拓扑、可变字体和插值差分 |
+| [build/stat.py](build/stat.py) | 补丁和完整字体共用的字重、字宽和斜体样式表 |
 | [build/complete.py](build/complete.py) | 叠加Patch、补入SC字形并重定基准SC字重差分 |
 | [outlines/pipeline.py](outlines/pipeline.py) | FontForge供体管理与轮廓导出 |
 | [outlines/latin.py](outlines/latin.py)、[outlines/punctuation.py](outlines/punctuation.py) | 拉丁和中文标点修改 |
@@ -150,7 +151,7 @@ FontForge导出原始二次曲线节点，fontTools按相同点序构建TrueType
 | [verification/instances.py](verification/instances.py)、[verification/interpolation.py](verification/interpolation.py) | 命名位置和中间位置验证 |
 | [verification/latin.py](verification/latin.py)、[verification/punctuation.py](verification/punctuation.py)、[verification/geometry.py](verification/geometry.py) | 独立几何检查 |
 | [verification/styles.py](verification/styles.py) | 原生斜体、构造斜体和400/700字重表现 |
-| [tests/test_jobs.py](tests/test_jobs.py)、[tests/test_runtime_boundaries.py](tests/test_runtime_boundaries.py)、[tests/test_readme_contract.py](tests/test_readme_contract.py) | 缓存、进程边界和字形回归测试 |
+| [tests/](tests/) | 轮廓缓存、入口启动、发布编号和字形回归测试 |
 
 仅`outlines`依赖FontForge运行时。普通构建、验证和测试模块只依赖fontTools，验证器不导入FontForge字形算法
 
@@ -164,13 +165,13 @@ FontForge导出原始二次曲线节点，fontTools按相同点序构建TrueType
 - 5个样式各98个拉丁字符的字体回退及400/700字重表现；源设计允许下划线保持固定笔画
 - HarfBuzz对每个字体的浅、常规、重位置整形，检查补丁字符无缺字
 - 原始字体和许可证哈希保持不变
-- 单元与回归测试覆盖艺术字`O`的五个样式、旧圆点占位和普通圆环、错误的Mono步进与直立Italic，以及旧缓存、点零来源、旗头数字`1`、满高竖线、破折号来源、圆点缺失与偏心回归
+- 字形回归测试确认验证器能识别原生高位星号、普通圆环`O`、点零来源错误、数字`1`底部衬线变形、破折号圆点偏心、省略号沿用拉丁步进和冒号圆环过宽
 - 全部286个命名及中间位置的`O`经独立多边形检查，无自交或字腔越界
 - 全部172个命名位置和114个中间位置的`—`均核验来源横线及步进、圆点居中、突出横线、正圆比例和实心填充
 - 全部172个命名位置和114个中间位置均检查`*`与`-`的中心高度差，整数坐标取整允许相差半个字体单位。合入完整字体时，将这两个字形的可变轴支撑点转换到目标字体的`avar`坐标，并核对全部命名位置的轮廓与步进和Patch一致
 - 全部172个命名位置和114个中间位置的`…`均核验汉字步进、三个圆点的原生轮廓、三等分布局与`>`垂直对齐；完整字体另核对省略号与Patch一致
 
-回归测试读取`Sha1/`中的本地构建字体和仓库中的Noto来源，首次克隆或修改字形代码后应先构建再运行测试。验证报告生成于`Sha1/verification.json`，发布时按系列分别包含在对应压缩包中
+首次克隆或修改字形代码后，请先构建再运行回归测试。测试会读取Noto来源、`Sha1/`中的发布字体和验证报告，以及`Sha1/temp/build/`中的任务和轮廓缓存。验证报告生成于`Sha1/verification.json`，发布时按系列分别包含在对应压缩包中
 
 代码检查从`src/`运行：
 

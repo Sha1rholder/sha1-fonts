@@ -11,13 +11,12 @@ import lib as sources
 from lib import (
 	COMPLETE,
 	DIST,
-	FAMILIES,
 	FONTFORGE_SCRIPT,
 	PATCH,
 	ROOT,
 	TEMP,
 	BuildJob,
-	italic_styles,
+	iter_styles,
 )
 
 from . import complete, family
@@ -44,13 +43,12 @@ def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 		jobs = json.loads(jobs_path.read_text(encoding="ascii"))
 	else:
 		jobs = []
-		for key, config in FAMILIES.items():
-			for italic in italic_styles(key):
-				print(
-					f"Preparing {config['patch']} {'Italic' if italic else 'Roman'}",
-					flush=True,
-				)
-				jobs.extend(build_jobs.prepare_jobs(key, config, italic))
+		for key, config, italic in iter_styles():
+			print(
+				f"Preparing {config['patch']} {'Italic' if italic else 'Roman'}",
+				flush=True,
+			)
+			jobs.extend(build_jobs.prepare_jobs(key, config, italic))
 		jobs_path.write_text(json.dumps(jobs, indent=2) + "\n", encoding="ascii")
 		with (TEMP / "fontforge.log").open("w", encoding="utf-8") as log:
 			subprocess.run(
@@ -83,13 +81,10 @@ def build_fonts(reuse_outlines: bool = False) -> None:
 			[job for job in jobs if job["family"] == key and job["italic"] == italic],
 			italic,
 		)
-		for key, config in FAMILIES.items()
-		for italic in italic_styles(key)
+		for key, config, italic in iter_styles()
 	]
 	outputs.extend(
-		complete.build_complete(config, italic)
-		for key, config in FAMILIES.items()
-		for italic in italic_styles(key)
+		complete.build_complete(config, italic) for _, config, italic in iter_styles()
 	)
 	sources.write_license()
 	if before != sources.source_hashes():

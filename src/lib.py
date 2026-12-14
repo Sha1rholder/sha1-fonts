@@ -1,6 +1,7 @@
 """定义字体配置、项目路径和来源字体处理"""
 
 import hashlib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
@@ -37,29 +38,36 @@ class FamilyConfig(TypedDict):
 	italic_codepoints: tuple[int, ...]
 
 
-class BuildJob(TypedDict):
-	"""声明经JSON传递给FontForge及验证器的单个母版任务"""
+class OutlineDesign(TypedDict):
+	"""决定缓存轮廓能否复用的设计参数"""
 
-	family: str
-	weight: int
-	width: float
-	base: str
-	cjk: str
-	quotes: NotRequired[str]
-	em_dash: NotRequired[str]
-	italic: bool
 	codepoints: list[int]
 	slanted_codepoints: list[int]
-	italic_angle: float
-	caret_slope_rise: int
-	caret_slope_run: int
-	output: str
 	punctuation_top_reference: int
 	punctuation_dot_shift: float
 	punctuation_right_shift_fraction: float
 	outline_design_version: int
 
 
+class BuildJob(OutlineDesign):
+	"""声明经JSON传递给FontForge及验证器的单个母版任务"""
+
+	family: str
+	italic: bool
+	weight: int
+	width: float
+	base: str
+	cjk: str
+	quotes: NotRequired[str]
+	em_dash: NotRequired[str]
+	italic_angle: float
+	caret_slope_rise: int
+	caret_slope_run: int
+	output: str
+
+
+SANS_PATCH = (*map(ord, "*-01Ol|—…"), *QUOTES)
+SERIF_PATCH = tuple(map(ord, "*-01O|—…"))
 FAMILIES: dict[str, FamilyConfig] = {
 	"sans": {
 		"patch": "Sha1 Sans Patch",
@@ -67,31 +75,8 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"source": "Noto_Sans",
 		"cjk": "Noto_Sans_SC",
 		"minimum": 100,
-		"codepoints": (
-			0x2A,
-			0x2D,
-			0x30,
-			0x31,
-			0x4F,
-			0x6C,
-			0x7C,
-			0x2014,
-			0x2026,
-			*QUOTES,
-			*PUNCTUATION,
-		),
-		"italic_codepoints": (
-			0x2A,
-			0x2D,
-			0x30,
-			0x31,
-			0x4F,
-			0x6C,
-			0x7C,
-			0x2014,
-			0x2026,
-			*QUOTES,
-		),
+		"codepoints": (*SANS_PATCH, *PUNCTUATION),
+		"italic_codepoints": SANS_PATCH,
 	},
 	"mono": {
 		"patch": "Sha1 Sans Mono Patch",
@@ -99,19 +84,7 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"source": "Noto_Sans_Mono",
 		"cjk": "Noto_Sans_SC",
 		"minimum": 100,
-		"codepoints": (
-			0x2A,
-			0x2D,
-			0x30,
-			0x31,
-			0x4F,
-			0x6C,
-			0x7C,
-			0x2014,
-			0x2026,
-			*QUOTES,
-			*PUNCTUATION,
-		),
+		"codepoints": (*SANS_PATCH, *PUNCTUATION),
 		"italic_codepoints": (),
 	},
 	"serif": {
@@ -120,25 +93,27 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"source": "Noto_Serif",
 		"cjk": "Noto_Serif_SC",
 		"minimum": 200,
-		"codepoints": (
-			0x2A,
-			0x2D,
-			0x30,
-			0x31,
-			0x4F,
-			0x7C,
-			0x2014,
-			0x2026,
-			*PUNCTUATION,
-		),
-		"italic_codepoints": (0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x7C, 0x2014, 0x2026),
+		"codepoints": (*SERIF_PATCH, *PUNCTUATION),
+		"italic_codepoints": SERIF_PATCH,
 	},
 }
 
 
 def italic_styles(key: str) -> tuple[bool, ...]:
 	"""返回家族需要构建的直立和斜体样式"""
-	return (False,) if key == "mono" else (False, True)
+	return (False, True) if FAMILIES[key]["italic_codepoints"] else (False,)
+
+
+def iter_styles() -> Iterator[tuple[str, FamilyConfig, bool]]:
+	"""按发布顺序遍历家族及其样式"""
+	for key, config in FAMILIES.items():
+		for italic in italic_styles(key):
+			yield key, config, italic
+
+
+def family_weights(config: FamilyConfig) -> list[int]:
+	"""仅使用该家族有SC供体的字重"""
+	return [weight for weight in WEIGHTS if weight >= config["minimum"]]
 
 
 def patch_codepoints(config: FamilyConfig, italic: bool = False) -> tuple[int, ...]:
@@ -148,11 +123,7 @@ def patch_codepoints(config: FamilyConfig, italic: bool = False) -> tuple[int, .
 
 def slanted_codepoints(key: str, italic: bool) -> tuple[int, ...]:
 	"""选择没有原生斜体来源而需在构建时倾斜的字符"""
-	if not italic:
-		return ()
-	if key == "sans":
-		return (0x6C,)
-	return ()
+	return (0x6C,) if italic and key == "sans" else ()
 
 
 def style_name(weight: int, width: float, italic: bool = False) -> str:
@@ -183,6 +154,12 @@ def variable_path(directory: str, italic: bool = False) -> Path:
 			if "Italic" in path.name:
 				return path
 	return next(path for path in paths if "Italic" not in path.name)
+
+
+def static_path(directory: str, weight: int) -> Path:
+	"""返回指定字重的静态来源字体路径"""
+	name = directory.replace("_", "")
+	return SOURCES / directory / "static" / f"{name}-{WEIGHTS[weight]}.ttf"
 
 
 def font_path(config: FamilyConfig, italic: bool = False) -> Path:
@@ -226,15 +203,15 @@ def subset_font(path, codepoints):
 	return font
 
 
-def instantiate(font, weight, width, path):
-	"""从变量字体的副本生成临时静态来源"""
+def instantiate(font, weight: int, width: float, path: Path) -> str:
+	"""保存临时静态来源并返回任务文件使用的路径"""
 	from fontTools.varLib.instancer import instantiateVariableFont
 
-	instance = instantiateVariableFont(
+	with instantiateVariableFont(
 		font, {"wght": weight, "wdth": width}, inplace=False, optimize=False
-	)
-	instance.save(path)
-	instance.close()
+	) as instance:
+		instance.save(path)
+	return str(path)
 
 
 def copyright_text():

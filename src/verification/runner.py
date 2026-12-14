@@ -11,12 +11,11 @@ from fontTools.ttLib import TTFont
 from build.jobs import validate_jobs
 from lib import (
 	DIST,
-	FAMILIES,
 	TEMP,
 	BuildJob,
 	FamilyConfig,
 	font_path,
-	italic_styles,
+	iter_styles,
 	patch_codepoints,
 	variable_path,
 )
@@ -41,14 +40,12 @@ def main() -> None:
 			italic,
 			postscript_names,
 		)
-		for key, config in FAMILIES.items()
-		for italic in italic_styles(key)
+		for key, config, italic in iter_styles()
 	]
 	latin_reports = styles.check_latin_styles()
 	complete_reports = [
 		complete.verify_complete_family(config, italic)
-		for key, config in FAMILIES.items()
-		for italic in italic_styles(key)
+		for _, config, italic in iter_styles()
 	]
 	(DIST / "verification.json").write_text(
 		json.dumps(

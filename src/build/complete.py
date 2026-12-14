@@ -5,7 +5,6 @@ from itertools import pairwise
 from typing import Any, cast
 
 from fontTools.misc.roundTools import otRound
-from fontTools.otlLib.builder import buildStatTable
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 from fontTools.ttLib.tables.TupleVariation import TupleVariation
@@ -14,13 +13,13 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from lib import (
 	DIST,
 	EPOCH,
-	WEIGHTS,
-	WIDTHS,
 	FamilyConfig,
 	complete_font_path,
 	font_path,
 	variable_path,
 )
+
+from .stat import build_stat_table
 
 
 def build_complete(config: FamilyConfig, italic: bool = False):
@@ -267,7 +266,7 @@ def _finalize(font: TTFont, config: FamilyConfig, italic: bool) -> None:
 		font["name"].removeNames(name_id)
 	family = config["complete"]
 	style = "Italic" if italic else "Regular"
-	postscript = family.replace(" ", "") + ("-Italic" if italic else "-Regular")
+	postscript = family.replace(" ", "") + "-" + style
 	for platform, encoding, language in ((3, 1, 0x409), (1, 0, 0)):
 		for name_id, value in (
 			(1, family),
@@ -280,38 +279,4 @@ def _finalize(font: TTFont, config: FamilyConfig, italic: bool) -> None:
 			(25, family.replace(" ", "")),
 		):
 			font["name"].setName(value, name_id, platform, encoding, language)
-	buildStatTable(
-		font,
-		[
-			{
-				"tag": "wght",
-				"name": "Weight",
-				"values": [
-					{"value": weight, "name": name, "flags": 2 if weight == 400 else 0}
-					for weight, name in WEIGHTS.items()
-					if weight >= config["minimum"]
-				],
-			},
-			{
-				"tag": "wdth",
-				"name": "Width",
-				"values": [
-					{
-						"value": width,
-						"name": name or "Normal",
-						"flags": 2 if width == 100 else 0,
-					}
-					for width, name in WIDTHS.items()
-				],
-			},
-			{
-				"tag": "ital",
-				"name": "Italic",
-				"values": [
-					{"value": 1, "name": "Italic"}
-					if italic
-					else {"value": 0, "name": "Roman", "flags": 2, "linkedValue": 1}
-				],
-			},
-		],
-	)
+	build_stat_table(font, config, italic)

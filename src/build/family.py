@@ -6,7 +6,6 @@ from fontTools.designspaceLib import (
 	InstanceDescriptor,
 	SourceDescriptor,
 )
-from fontTools.otlLib.builder import buildStatTable
 from fontTools.ttLib import TTFont
 from fontTools.varLib import build
 
@@ -14,8 +13,6 @@ from lib import (
 	DIST,
 	EPOCH,
 	ROOT,
-	WEIGHTS,
-	WIDTHS,
 	BuildJob,
 	FamilyConfig,
 	font_path,
@@ -26,6 +23,7 @@ from lib import (
 
 from . import masters as master_builder
 from . import variations
+from .stat import build_stat_table
 
 
 def build_family(config: FamilyConfig, jobs: list[BuildJob], italic: bool = False):
@@ -65,39 +63,7 @@ def build_family(config: FamilyConfig, jobs: list[BuildJob], italic: bool = Fals
 	font["name"].setName(
 		config["patch"].replace(" ", "") + ("Italic" if italic else ""), 25, 3, 1, 0x409
 	)
-	buildStatTable(
-		font,
-		[
-			{
-				"tag": "wght",
-				"name": "Weight",
-				"values": [
-					{"value": weight, "name": name, "flags": 2 if weight == 400 else 0}
-					for weight, name in WEIGHTS.items()
-					if weight >= config["minimum"]
-				],
-			},
-			{
-				"tag": "wdth",
-				"name": "Width",
-				"values": [
-					{
-						"value": width,
-						"name": name or "Normal",
-						"flags": 2 if width == 100 else 0,
-					}
-					for width, name in WIDTHS.items()
-				],
-			},
-			{
-				"tag": "ital",
-				"name": "Italic",
-				"values": [{"value": 1, "name": "Italic"}]
-				if italic
-				else [{"value": 0, "name": "Roman", "flags": 2, "linkedValue": 1}],
-			},
-		],
-	)
+	build_stat_table(font, config, italic)
 	path = font_path(config, italic)
 	font.save(path)
 	font.close()

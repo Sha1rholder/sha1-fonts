@@ -5,10 +5,9 @@ from typing import Any, cast
 import lib as sources
 from lib import (
 	DIST,
-	FAMILIES,
 	complete_font_path,
 	font_path,
-	italic_styles,
+	iter_styles,
 	patch_codepoints,
 	style_name,
 )
@@ -37,25 +36,13 @@ def check_manifest(manifest):
 		manifest["sources_sha256"] == sources.source_hashes(), "Source hashes changed"
 	)
 	expected_styles = {
-		(
-			config["patch"],
-			"italic" if italic else "normal",
-			str(font_path(config, italic).relative_to(DIST)),
+		(family, "italic" if italic else "normal", str(path.relative_to(DIST)))
+		for _, config, italic in iter_styles()
+		for family, path in (
+			(config["patch"], font_path(config, italic)),
+			(config["complete"], complete_font_path(config, italic)),
 		)
-		for key, config in FAMILIES.items()
-		for italic in italic_styles(key)
 	}
-	expected_styles.update(
-		{
-			(
-				config["complete"],
-				"italic" if italic else "normal",
-				str(complete_font_path(config, italic).relative_to(DIST)),
-			)
-			for key, config in FAMILIES.items()
-			for italic in italic_styles(key)
-		}
-	)
 	require(
 		len(manifest["fonts"]) == len(expected_styles)
 		and {
