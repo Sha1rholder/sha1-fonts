@@ -239,7 +239,7 @@ def check_one(font, base, family, position):
 def check_mono_letters(font, base, position):
 	"""核对等宽步进且小写l仅删除左下横脚"""
 	width = base["hmtx"][best_cmap(base)[0x31]][0]
-	for cp in (0x2D, 0x30, 0x31, 0x4F, 0x6C, 0x7C, *QUOTES):
+	for cp in (0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x6C, 0x7C, *QUOTES):
 		if cp not in best_cmap(font):
 			continue
 		require(
@@ -369,10 +369,20 @@ def check_em_dash(font, base, position):
 	)
 
 
+def check_asterisk_alignment(font, position):
+	"""星号与连字符的中心高度最多相差半个字体单位（整数坐标取整）"""
+	star, hyphen = bounds(font, 0x2A), bounds(font, 0x2D)
+	require(
+		abs(star[1] + star[3] - hyphen[1] - hyphen[3]) / 2 <= 0.51,
+		f"Asterisk alignment: {position}",
+	)
+
+
 def check_middle_alignment(font, base, position):
-	"""核对连字符和省略号对齐大于号且连字符保留形状和步进"""
+	"""核对星号与连字符的中心高度、形状和步进，以及省略号的对齐"""
+	check_asterisk_alignment(font, position)
 	cmap = best_cmap(font)
-	for codepoint in (0x2D, 0x2026):
+	for codepoint in (0x2A, 0x2D, 0x2026):
 		if codepoint not in cmap:
 			continue
 		box, reference, source = (
@@ -386,6 +396,11 @@ def check_middle_alignment(font, base, position):
 		)
 		if codepoint == 0x2026:
 			continue
+		check_source_points(
+			font["glyf"][cmap[codepoint]],
+			base["glyf"][best_cmap(base)[codepoint]],
+			offset_y=box[1] - source[1],
+		)
 		require(
 			abs(box[0] - source[0]) <= 1.1
 			and abs(box[2] - source[2]) <= 1.1

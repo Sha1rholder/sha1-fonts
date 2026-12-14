@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 EPOCH = 3856896000
-OUTLINE_DESIGN_VERSION = 12
+OUTLINE_DESIGN_VERSION = 13
 WEIGHTS = {
 	100: "Thin",
 	200: "ExtraLight",
@@ -68,6 +68,7 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"cjk": "Noto_Sans_SC",
 		"minimum": 100,
 		"codepoints": (
+			0x2A,
 			0x2D,
 			0x30,
 			0x31,
@@ -80,6 +81,7 @@ FAMILIES: dict[str, FamilyConfig] = {
 			*PUNCTUATION,
 		),
 		"italic_codepoints": (
+			0x2A,
 			0x2D,
 			0x30,
 			0x31,
@@ -98,6 +100,7 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"cjk": "Noto_Sans_SC",
 		"minimum": 100,
 		"codepoints": (
+			0x2A,
 			0x2D,
 			0x30,
 			0x31,
@@ -117,8 +120,18 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"source": "Noto_Serif",
 		"cjk": "Noto_Serif_SC",
 		"minimum": 200,
-		"codepoints": (0x2D, 0x30, 0x31, 0x4F, 0x7C, 0x2014, 0x2026, *PUNCTUATION),
-		"italic_codepoints": (0x2D, 0x30, 0x31, 0x4F, 0x7C, 0x2014, 0x2026),
+		"codepoints": (
+			0x2A,
+			0x2D,
+			0x30,
+			0x31,
+			0x4F,
+			0x7C,
+			0x2014,
+			0x2026,
+			*PUNCTUATION,
+		),
+		"italic_codepoints": (0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x7C, 0x2014, 0x2026),
 	},
 }
 

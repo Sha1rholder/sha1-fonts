@@ -1,15 +1,17 @@
 """核验完整字体的来源覆盖、变量轮廓及无需回退的映射"""
 
 import hashlib
+from itertools import product
 
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 from lib import (
+	WEIGHTS,
+	WIDTHS,
 	FamilyConfig,
 	complete_font_path,
 	font_path,
-	patch_codepoints,
 	subset_font,
 	variable_path,
 )
@@ -89,11 +91,8 @@ def _require_source_samples(
 	italic: bool,
 ) -> None:
 	"""比较补丁、拉丁来源和直立SC来源的代表性变量字形"""
-	patch_codepoint = next(iter(patch_codepoints(config, italic)))
-	_sample_matches(complete_path, patch_path, patch_codepoint, config, italic)
-	_sample_matches(complete_path, patch_path, 0x31, config, italic)
-	_sample_matches(complete_path, patch_path, 0x2014, config, italic)
-	_sample_matches(complete_path, patch_path, 0x2026, config, italic)
+	for codepoint in (0x2A, 0x2D, 0x31, 0x2014, 0x2026):
+		_sample_matches(complete_path, patch_path, codepoint, config, italic)
 	_sample_matches(complete_path, base_path, 0x41, config, italic, tolerance=1)
 	if not italic:
 		_sample_matches(
@@ -114,24 +113,30 @@ def _sample_matches(
 	italic: bool,
 	tolerance: int = 0,
 ) -> None:
-	"""在低、常规和高字重位置比较一个来源字形的轮廓和步进"""
+	"""比较来源字形的轮廓和步进，星号与连字符覆盖全部命名位置"""
 	with (
 		subset_font(complete_path, (codepoint,)) as complete_subset,
 		subset_font(source_path, (codepoint,)) as source_subset,
 	):
 		source_axes = {axis.axisTag for axis in source_subset["fvar"].axes}
-		for weight in (config["minimum"], 400, 900):
+		positions = (
+			product((w for w in WEIGHTS if w >= config["minimum"]), WIDTHS)
+			if codepoint in (0x2A, 0x2D)
+			else product((config["minimum"], 400, 900), (100,))
+		)
+		for weight, width in positions:
+			location = {"wght": weight, "wdth": width}
 			with (
 				instantiateVariableFont(
 					complete_subset,
-					{"wght": weight, "wdth": 100},
+					location,
 					inplace=False,
 				) as complete_instance,
 				instantiateVariableFont(
 					source_subset,
 					{
 						axis: value
-						for axis, value in {"wght": weight, "wdth": 100}.items()
+						for axis, value in location.items()
 						if axis in source_axes
 					},
 					inplace=False,
@@ -156,7 +161,7 @@ def _sample_matches(
 							complete_point, source_point
 						)
 					),
-					f"Complete source outline: {config['complete']} {codepoint:04X}",
+					f"Complete source outline: {config['complete']} {codepoint:04X} {location}",
 				)
 				require(
 					all(
@@ -166,5 +171,5 @@ def _sample_matches(
 							source_instance["hmtx"][source_name],
 						)
 					),
-					f"Complete source advance: {config['complete']} {codepoint:04X}",
+					f"Complete source advance: {config['complete']} {codepoint:04X} {location}",
 				)

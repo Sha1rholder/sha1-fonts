@@ -207,6 +207,13 @@ def _overlay_patch(target: TTFont, patch: TTFont) -> None:
 		target["gvar"].variations[target_name] = deepcopy(
 			patch["gvar"].variations[patch_name]
 		)
+		if codepoint in (0x2A, 0x2D):
+			# 星号与连字符共用对齐网格，支撑点需转换到完整字体的avar坐标
+			for variation in target["gvar"].variations[target_name]:
+				for axis, support in variation.axes.items():
+					variation.axes[axis] = tuple(
+						_avar_value(target, axis, value) for value in support
+					)
 		_add_cmap(target, {codepoint: target_name})
 	if new_names:
 		order = [*target.getGlyphOrder(), *new_names]

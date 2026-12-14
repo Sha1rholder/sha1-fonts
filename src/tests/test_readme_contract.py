@@ -25,7 +25,7 @@ from verification.latin import (
 def regular_instance(path):
 	"""只提取字形回归所需字符并实例化常规字重"""
 	with subset_font(
-		path, (0x2D, 0x2E, 0x30, 0x31, 0x3E, 0x4F, 0x6C, 0x7C, 0x2014, 0x2026)
+		path, (0x2A, 0x2D, 0x2E, 0x30, 0x31, 0x3E, 0x4F, 0x6C, 0x7C, 0x2014, 0x2026)
 	) as font:
 		return instantiateVariableFont(font, {"wght": 400, "wdth": 100}, inplace=False)
 
@@ -40,6 +40,17 @@ def replace_glyph(target, source, codepoint):
 
 class ReadmeContractTests(unittest.TestCase):
 	"""覆盖艺术字O、点零、Mono底横和破折号的几何约束"""
+
+	def test_asterisk_rejects_original_height(self):
+		"""拒绝星号回到原生高位"""
+		config = FAMILIES["sans"]
+		with (
+			regular_instance(font_path(config, False)) as patch,
+			regular_instance(variable_path(config["source"])) as base,
+		):
+			replace_glyph(patch, base, 0x2A)
+			with self.assertRaisesRegex(AssertionError, "Asterisk alignment"):
+				check_middle_alignment(patch, base, "original asterisk")
 
 	def test_ellipses_use_cjk_width_all_styles(self):
 		"""五个样式的省略号使用汉字步进且保留垂直对齐与圆点形状"""

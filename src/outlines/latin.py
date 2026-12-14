@@ -204,7 +204,7 @@ def flag_one(glyph, angle, family):
 
 def patch_latin(target, base, cjk, quotes, job: BuildJob, em_dash) -> None:
 	"""按家族选择拉丁补丁供体并执行对应修改"""
-	for codepoint in (0x2D, 0x2026):
+	for codepoint in (0x2A, 0x2D, 0x2026):
 		glyph = transforms.copy_glyph(target, base, codepoint)
 		transforms.align_middle(glyph, base[0x3E])
 		if codepoint == 0x2026:

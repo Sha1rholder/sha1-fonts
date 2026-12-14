@@ -32,11 +32,11 @@ uv run python src/main.py --reuse-outlines
 
 | 文件 | 字重 | 字宽 | 命名实例 | 编码字符 |
 | --- | --- | --- | --- | --- |
-| `Sha1SansPatch-VariableFont_wdth,wght.ttf` | 100–900 | 62.5–100% | 36 | 21 |
-| `Sha1SansPatch-Italic-VariableFont_wdth,wght.ttf` | 100–900 | 62.5–100% | 36 | 12 |
-| `Sha1SansMonoPatch-VariableFont_wdth,wght.ttf` | 100–900 | 62.5–100% | 36 | 21 |
-| `Sha1SerifPatch-VariableFont_wdth,wght.ttf` | 200–900 | 62.5–100% | 32 | 16 |
-| `Sha1SerifPatch-Italic-VariableFont_wdth,wght.ttf` | 200–900 | 62.5–100% | 32 | 7 |
+| `Sha1SansPatch-VariableFont_wdth,wght.ttf` | 100–900 | 62.5–100% | 36 | 22 |
+| `Sha1SansPatch-Italic-VariableFont_wdth,wght.ttf` | 100–900 | 62.5–100% | 36 | 13 |
+| `Sha1SansMonoPatch-VariableFont_wdth,wght.ttf` | 100–900 | 62.5–100% | 36 | 22 |
+| `Sha1SerifPatch-VariableFont_wdth,wght.ttf` | 200–900 | 62.5–100% | 32 | 17 |
+| `Sha1SerifPatch-Italic-VariableFont_wdth,wght.ttf` | 200–900 | 62.5–100% | 32 | 8 |
 
 命名字重每隔100取样，字宽取62.5、75、87.5和100，默认位置为`wght=400, wdth=100`。Serif从200开始，与仓库中的SC供体范围一致。Mono不构建Italic字体
 
@@ -67,6 +67,7 @@ uv run python src/main.py --reuse-outlines
 | 三个家族的`O` | 以本家族、同一样式的原生圆环为底形，改为右上开口、向字腔伸入的斜笔及连接右侧圆弧的弯钩；保留原步进，Sans和Serif覆盖Italic |
 | 三个家族的`\|` | 延伸至来源字体的`hhea.ascent`与`hhea.descent`，占满升降部高度；保持竖干横向位置、宽度和步进，并添加突出竖干的居中实心圆 |
 | `-` | 仅沿垂直方向平移，使轮廓中心与同一家族、同一样式的`>`对齐，保留形状和步进 |
+| `*` | 将原生星号下移，使轮廓上下边界的中点与同一位置的`-`中心等高，保留形状和步进 |
 | `…` | 保留本家族、同一样式的三个圆点轮廓，垂直中心与`>`对齐；步进取对应SC供体的`中`，三个圆点分别居中字格的三个等分区域，不随字宽轴缩小 |
 | Sans的`‘’“”` | 使用匹配字重、字宽和样式的Noto Serif轮廓与步进 |
 | Mono的`‘’“”` | 使用Noto Serif轮廓，在Mono字格内居中，必要时横向压缩并设置Mono步进 |
@@ -108,7 +109,7 @@ Sans和Serif的Italic点零直接使用各自的原生Italic零和句点。只�
 
 独立验证入口为[verification/custom.py](verification/custom.py)中的`check_o`，用fontTools测量实际曲线和填充，核验原生圆环、轮廓方向、空字腔、斜笔长度和端面粗细、斜笔连通、右上留白及步进。命名位置和网格中间位置均执行这些约束
 
-当前`lib.OUTLINE_DESIGN_VERSION`为12，可能存在码位映射错误或省略号引用未完全展开的旧轮廓缓存会被拒绝。后续修改设计时应同步更新生成、独立验证与轮廓版本，并完整重建字体
+当前`lib.OUTLINE_DESIGN_VERSION`为13，缺少星号补丁的旧轮廓缓存会被拒绝。后续修改设计时应同步更新生成、独立验证与轮廓版本，并完整重建字体
 
 ## 构建流程与源码
 
@@ -166,6 +167,7 @@ FontForge导出原始二次曲线节点，fontTools按相同点序构建TrueType
 - 单元与回归测试覆盖艺术字`O`的五个样式、旧圆点占位和普通圆环、错误的Mono步进与直立Italic，以及旧缓存、点零来源、旗头数字`1`、满高竖线、破折号来源、圆点缺失与偏心回归
 - 全部286个命名及中间位置的`O`经独立多边形检查，无自交或字腔越界
 - 全部172个命名位置和114个中间位置的`—`均核验来源横线及步进、圆点居中、突出横线、正圆比例和实心填充
+- 全部172个命名位置和114个中间位置均检查`*`与`-`的中心高度差，整数坐标取整允许相差半个字体单位。合入完整字体时，将这两个字形的可变轴支撑点转换到目标字体的`avar`坐标，并核对全部命名位置的轮廓与步进和Patch一致
 - 全部172个命名位置和114个中间位置的`…`均核验汉字步进、三个圆点的原生轮廓、三等分布局与`>`垂直对齐；完整字体另核对省略号与Patch一致
 
 回归测试读取`Sha1/`中的本地构建字体和仓库中的Noto来源，首次克隆或修改字形代码后应先构建再运行测试。验证报告生成于`Sha1/verification.json`，发布时按系列分别包含在对应压缩包中

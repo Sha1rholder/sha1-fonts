@@ -85,6 +85,7 @@ def check_intermediate(
 					inplace=False,
 				) as dash_base:
 					latin.check_em_dash(instance, dash_base, position)
+				latin.check_asterisk_alignment(instance, position)
 				latin.check_ellipsis(instance, base, cjk, position)
 			instance.close()
 			count += 1
