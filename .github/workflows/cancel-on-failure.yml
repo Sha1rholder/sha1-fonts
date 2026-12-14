@@ -1,0 +1,57 @@
+name: Cancel runs on failure
+
+on:
+  workflow_run:
+    # 列出所有业务工作流，避免取消任务触发自身
+    workflows:
+      - Build and release
+      - Build and deploy website
+    types:
+      - completed
+
+permissions:
+  actions: write
+
+jobs:
+  cancel:
+    if: >-
+      contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion) &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cancel sibling runs for the same push or PR revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions/runs"
+          sha=$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")
+          # PR关联信息缺失或有歧义时跳过，避免误取消同一提交的其他PR
+          ids=$(
+            gh api --paginate "$api?head_sha=$sha&per_page=100" |
+              jq -r --slurpfile payload "$GITHUB_EVENT_PATH" '
+                $payload[0].workflow_run as $failed
+                | .workflow_runs[]
+                | select(.id != $failed.id and .status != "completed")
+                | select(.event == $failed.event and .head_sha == $failed.head_sha)
+                | select(.head_branch == $failed.head_branch)
+                | select((.run_started_at // .created_at) <= $failed.updated_at)
+                | select(.event == "push" or (
+                    ($failed.pull_requests | length) == 1 and
+                    (.pull_requests | length) == 1 and
+                    .pull_requests[0].number == $failed.pull_requests[0].number
+                  ))
+                | .id'
+          )
+          result=0
+          for id in $ids; do
+            echo "Cancelling run $id"
+            if ! gh api --method POST "$api/$id/cancel"; then
+              # 请求到达前可能已自行结束
+              if [[ $(gh api "$api/$id" --jq .status) != completed ]]; then
+                result=1
+              fi
+            fi
+          done
+          exit "$result"

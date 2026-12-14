@@ -1,17 +1,6 @@
 name: Build and deploy website
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "web/**"
-      - "src/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "Noto/**"
-      - ".gitattributes"
-      - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "web/**"
@@ -39,7 +28,10 @@ defaults:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -61,7 +53,14 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
 
+      - name: Install FontForge and HarfBuzz for pull requests
+        if: github.event_name == 'pull_request'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y fontforge libharfbuzz-bin
+
       - name: Install 7-Zip
+        if: github.event_name != 'pull_request'
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y 7zip
@@ -69,7 +68,12 @@ jobs:
       - name: Install locked Python dependencies
         run: uv sync --frozen
 
+      - name: Build and verify fonts from pull request
+        if: github.event_name == 'pull_request'
+        run: uv run --frozen python src/main.py build
+
       - name: Download latest released Patch fonts
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

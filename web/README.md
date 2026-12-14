@@ -22,11 +22,15 @@ uv run python -m http.server 8766 --bind 127.0.0.1 --directory dist
 
 ## 自动部署
 
-[Pages工作流](../.github/workflows/pages.yml)在`main`分支的网页、构建代码、Noto来源字体或工作流更新后，从GitHub latest release下载`Sha1-Patch.7z`，构建网页、验证网页资产，并将`dist/`部署到GitHub Pages。字体发布工作流成功结束后也会更新网页。PR执行相同的下载、构建与验证，但不部署；也可从Actions页面手动触发，只有`main`分支会部署
+推送到`main`后，[字体发布工作流](../.github/workflows/release.yml)先构建并验证字体。工作流成功且对应提交仍是`main`最新提交时，[Pages工作流](../.github/workflows/pages.yml)从GitHub latest release下载`Sha1-Patch.7z`，构建网页、验证网页资产并部署到GitHub Pages。字体内容未变、跳过新Release时也会更新网页
+
+PR从当前合并结果构建并验证字体，再构建和验证网页，不部署。手动触发Pages工作流时使用最新发布的Patch，只有`main`分支会部署
 
 首次使用需在仓库Settings → Pages → Build and deployment中将Source设为GitHub Actions
 
-构建按分支和触发事件分别控制并发，同组的新构建会取消旧构建；推送与字体发布后的构建互不取消。部署单独排队，不取消正在进行的部署
+构建按分支和触发事件分别控制并发，同组的新构建会取消旧构建。部署单独排队，不取消正在进行的部署
+
+[失败联动取消](../.github/workflows/cancel-on-failure.yml)只处理同一分支、同一提交的推送任务，或同一PR同一提交的任务。无法唯一确定PR时跳过取消。手动运行独立处理，字体发布失败时后续Pages构建会跳过。新增工作流时需同步更新监听列表
 
 网页产物名包含运行ID和重跑次数，部署使用构建任务输出的产物名，避免重跑后同名产物冲突；仅重跑部署时仍使用上次成功构建的产物
 
