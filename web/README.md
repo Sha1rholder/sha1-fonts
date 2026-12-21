@@ -22,7 +22,7 @@ uv run python -m http.server 8766 --bind 127.0.0.1 --directory dist
 
 ## 自动部署
 
-推送到`main`后，[字体发布工作流](../.github/workflows/release.yml)先构建并验证字体。工作流成功且对应提交仍是`main`最新提交时，[Pages工作流](../.github/workflows/pages.yml)从GitHub latest release下载`Sha1-Patch.7z`，构建网页、验证网页资产并部署到GitHub Pages。字体内容未变、跳过新Release时也会更新网页
+推送到`main`后，[字体发布工作流](../.github/workflows/release.yml)先构建并验证字体。工作流成功且对应提交仍是`main`最新提交时，[Pages工作流](../.github/workflows/pages.yml)从GitHub latest release下载`Sha1-Patch.tar.xz`，构建网页、验证网页资产并部署到GitHub Pages。发布包未变、跳过新Release时也会更新网页
 
 PR从当前合并结果构建并验证字体，再构建和验证网页，不部署。手动触发Pages工作流时使用最新发布的Patch，只有`main`分支会部署
 

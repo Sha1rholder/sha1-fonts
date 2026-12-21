@@ -26,8 +26,8 @@ Noto系列的字体补丁，对中英混输时的易混淆字符实现更高区�
 Vibe-coded by GPT.
 
 从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)选择一个压缩包：
-- `Sha1-Complete.7z`：可独立使用的完整字体
-- `Sha1-Patch.7z`：需要搭配Noto系列字体使用的轻量补丁
+- `Sha1-Complete.tar.xz`：可独立使用的完整字体
+- `Sha1-Patch.tar.xz`：需要搭配Noto系列字体使用的轻量补丁
 
 ## Sha1 Sans
 

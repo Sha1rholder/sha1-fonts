@@ -59,12 +59,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y fontforge libharfbuzz-bin
 
-      - name: Install 7-Zip
-        if: github.event_name != 'pull_request'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y 7zip
-
       - name: Install locked Python dependencies
         run: uv sync --frozen
 
@@ -78,9 +72,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release download --pattern Sha1-Patch.7z --dir Sha1/temp/pages-release
-          archiver=$(command -v 7zz || command -v 7z)
-          "$archiver" x Sha1/temp/pages-release/Sha1-Patch.7z -y
+          gh release download --pattern Sha1-Patch.tar.xz --dir Sha1/temp/pages-release
+          tar -xJf Sha1/temp/pages-release/Sha1-Patch.tar.xz
 
       - name: Build website
         run: uv run --frozen python web/build.py

@@ -20,28 +20,25 @@ if gh release view "$tag" --json isDraft --jq '.isDraft' >"$release_dir/is-draft
 	fi
 fi
 
-# 只将没有正式发布记录视为首次发布；API或下载失败必须终止
+bash .github/scripts/package.sh
+
+# 只将没有正式发布记录视为首次发布；API请求失败必须终止
 latest_tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
 if [[ -n $latest_tag ]]; then
 	latest_tag=$(gh release view --json tagName --jq '.tagName')
-	previous=$(mktemp -d "$PWD/$release_dir/previous.XXXXXX")
-	archiver=$(command -v 7zz || command -v 7z)
-	gh release download "$latest_tag" \
-		--pattern Sha1-Patch.7z --pattern Sha1-Complete.7z --dir "$previous"
-	for series in Patch Complete; do
-		"$archiver" x "$previous/Sha1-$series.7z" "-o$previous" -y >/dev/null
-	done
-	(cd Sha1 && sha256sum OFL.txt patch/*.ttf complete/*.ttf) >"$release_dir/current-hashes.txt"
-	(cd "$previous/Sha1" && sha256sum OFL.txt patch/*.ttf complete/*.ttf) >"$release_dir/previous-hashes.txt"
-	rm -rf "$previous"
-	if cmp -s "$release_dir/current-hashes.txt" "$release_dir/previous-hashes.txt"; then
-		printf 'Font contents and license match release %s; skipping release\n' "$latest_tag"
+	# 旧版缺少新格式的归档时，摘要列表不同，自动发布一次
+	gh api "repos/$GH_REPO/releases/tags/$latest_tag" --jq '
+		.assets | sort_by(.name)[] |
+		select(.name == "Sha1-Complete.tar.xz" or .name == "Sha1-Patch.tar.xz") |
+		(.digest // "" | ltrimstr("sha256:")) + "  " + .name
+	' >"$release_dir/previous-hashes.txt"
+	if cmp -s "$release_dir/SHA256SUMS" "$release_dir/previous-hashes.txt"; then
+		printf 'Archives match release %s; skipping release\n' "$latest_tag"
 		exit 0
 	fi
 fi
 
-bash .github/scripts/package.sh
-printf 'Version %s, built and verified from commit [%s](%s/%s/commit/%s).\n\nChoose one archive:\n- Sha1-Complete.7z: standalone complete fonts.\n- Sha1-Patch.7z: lightweight patches for use with the Noto font families.\n\nEach archive includes its fonts, OFL license, build manifest, and verification report.\n\nSHA-256 checksums:\n\n```text\n' \
+printf 'Version %s, built and verified from commit [%s](%s/%s/commit/%s).\n\nChoose one archive:\n- Sha1-Complete.tar.xz: standalone complete fonts.\n- Sha1-Patch.tar.xz: lightweight patches for use with the Noto font families.\n\nEach archive includes its fonts, OFL license, build manifest, and verification report.\n\nSHA-256 checksums:\n\n```text\n' \
 	"$release_number" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_SHA" >"$release_dir/notes.md"
 cat "$release_dir/SHA256SUMS" >>"$release_dir/notes.md"
 printf '```\n' >>"$release_dir/notes.md"
@@ -54,7 +51,7 @@ if [[ $draft_exists == false ]]; then
 		--draft
 fi
 
-gh release upload "$tag" "$release_dir/Sha1-Complete.7z" "$release_dir/Sha1-Patch.7z" --clobber
+gh release upload "$tag" "$release_dir/Sha1-Complete.tar.xz" "$release_dir/Sha1-Patch.tar.xz" --clobber
 
 # 只有主分支当前提交可更新最新版，避免较慢的旧构建覆盖
 latest=false
