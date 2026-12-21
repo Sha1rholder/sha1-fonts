@@ -1,5 +1,7 @@
 # Sha1字体
 
+![例图](assets/example.webp)
+
 Noto系列的字体补丁，对中英混输时的易混淆字符实现更高区分度并优化部分符号在不开启连字时的表现
 
 易混淆字符：
@@ -23,7 +25,7 @@ Noto系列的字体补丁，对中英混输时的易混淆字符实现更高区�
 - `…`
 - `—`
 
-Vibe-coded by GPT.
+# Install
 
 从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)选择一个压缩包：
 - `Sha1-Complete.tar.xz`：可独立使用的完整字体

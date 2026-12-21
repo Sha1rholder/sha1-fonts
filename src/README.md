@@ -24,7 +24,7 @@ uv run python src/main.py --reuse-outlines
 
 中间供体、轮廓JSON、任务文件和FontForge日志位于`Sha1/temp/build/`。轻量补丁位于`Sha1/patch/`，完整字体位于`Sha1/complete/`，清单、验证报告和派生字体许可证分别位于`Sha1/manifest.json`、`Sha1/verification.json`和`Sha1/OFL.txt`
 
-发布CI构建并验证后，直接计算Patch、完整字体和许可证的文件SHA-256，与GitHub latest release比较；文件集合、字体内容和许可证均未变化时跳过新Release。没有正式Release时正常发布，下载或比较失败时终止流程
+发布CI构建并验证后，生成Complete、Patch和Nix三个`tar.xz`包。仅当三个压缩包的SHA-256均与GitHub最新正式版一致时跳过发布。旧版缺少任一包时会发布新版本
 
 缓存任务包含`outline_design_version`。字符集、构造斜体列表、轮廓设计版本或标点参数不匹配时，复用构建和单独验证都会拒绝旧缓存，需运行一次完整构建
 
@@ -187,8 +187,6 @@ ty check && ruff check . --fix && ruff format .
 uv run python -m http.server 8765 --bind 127.0.0.1
 ```
 
-打开[预览页面](http://127.0.0.1:8765/preview.html)或[样式回归页面](http://127.0.0.1:8765/src/tests/styles.html)。回归页面通过iframe加载真实预览，展示普通、Italic、Bold和Bold Italic样式，并转发字体合成和可变设置开关
+打开[样式回归页面](http://127.0.0.1:8765/src/tests/styles.html)。页面直接加载本地Patch和Noto字体，分两批展示98个字符的常规、斜体、粗体和粗斜体样式。可切换字体合成，并对比自动轴设置与显式指定400/700字重、100%字宽的效果
 
-CSS注册方式见[preview.html](../preview.html)。Sans和Serif分别注册直立与Italic文件，Mono仅注册直立文件。额外的`Patch Upright`名称是指向直立文件的CSS别名，用于Italic样式下的中文标点回退，并非额外字体文件
-
-Fix字体可变设置会为各元素明确设置计算所得的字重和字宽，普通文本保持400，`strong`保持700。允许字体合成时，缺少原生Italic的字形可由浏览器合成；禁用时使用其直立轮廓
+如需自由输入或对比原版Noto与Sha1，请按[展示网页构建说明](../web/README.md)启动本地展示页
