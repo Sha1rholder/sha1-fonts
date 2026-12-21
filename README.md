@@ -28,6 +28,37 @@ Vibe-coded by GPT.
 从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)选择一个压缩包：
 - `Sha1-Complete.tar.xz`：可独立使用的完整字体
 - `Sha1-Patch.tar.xz`：需要搭配Noto系列字体使用的轻量补丁
+- `Sha1-Nix.tar.xz`：包含完整字体、Nix包和Home Manager模块的flake
+
+## Nix
+
+在系统flake中添加输入，复用已有的nixpkgs：
+
+```nix
+inputs.sha1-fonts = {
+  url = "https://github.com/Sha1rholder/sha1-fonts/releases/latest/download/Sha1-Nix.tar.xz";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+将`sha1-fonts`加入`outputs`参数。在已启用Home Manager的NixOS模块中配置：
+
+```nix
+home-manager.sharedModules = [ sha1-fonts.homeManagerModules.default ];
+```
+
+在用户的Home Manager配置中启用：
+
+```nix
+fonts.sha1 = {
+  enable = true;
+  setDefault = true;
+};
+```
+
+省略`setDefault`只安装字体，保留现有默认字体设置。也可以直接使用`sha1-fonts.packages.${pkgs.stdenv.hostPlatform.system}.default`
+
+运行`nix flake update sha1-fonts`更新到最新发布版。需要在其他机器上复现旧版时，将URL中的`latest/download`替换为`download/v版本号`，指向该版本的固定下载地址
 
 ## Sha1 Sans
 

@@ -29,7 +29,7 @@ if [[ -n $latest_tag ]]; then
 	# 旧版缺少新格式的归档时，摘要列表不同，自动发布一次
 	gh api "repos/$GH_REPO/releases/tags/$latest_tag" --jq '
 		.assets | sort_by(.name)[] |
-		select(.name == "Sha1-Complete.tar.xz" or .name == "Sha1-Patch.tar.xz") |
+		select(.name == "Sha1-Complete.tar.xz" or .name == "Sha1-Nix.tar.xz" or .name == "Sha1-Patch.tar.xz") |
 		(.digest // "" | ltrimstr("sha256:")) + "  " + .name
 	' >"$release_dir/previous-hashes.txt"
 	if cmp -s "$release_dir/SHA256SUMS" "$release_dir/previous-hashes.txt"; then
@@ -38,7 +38,7 @@ if [[ -n $latest_tag ]]; then
 	fi
 fi
 
-printf 'Version %s, built and verified from commit [%s](%s/%s/commit/%s).\n\nChoose one archive:\n- Sha1-Complete.tar.xz: standalone complete fonts.\n- Sha1-Patch.tar.xz: lightweight patches for use with the Noto font families.\n\nEach archive includes its fonts, OFL license, build manifest, and verification report.\n\nSHA-256 checksums:\n\n```text\n' \
+printf 'Version %s, built and verified from commit [%s](%s/%s/commit/%s).\n\nChoose one archive:\n- Sha1-Complete.tar.xz: standalone complete fonts.\n- Sha1-Patch.tar.xz: lightweight patches for use with the Noto font families.\n- Sha1-Nix.tar.xz: complete fonts with a Nix flake and Home Manager module.\n\nAll archives include the OFL license. The Complete and Patch archives also include a build manifest and verification report.\n\nSHA-256 checksums:\n\n```text\n' \
 	"$release_number" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_SHA" >"$release_dir/notes.md"
 cat "$release_dir/SHA256SUMS" >>"$release_dir/notes.md"
 printf '```\n' >>"$release_dir/notes.md"
@@ -51,7 +51,7 @@ if [[ $draft_exists == false ]]; then
 		--draft
 fi
 
-gh release upload "$tag" "$release_dir/Sha1-Complete.tar.xz" "$release_dir/Sha1-Patch.tar.xz" --clobber
+gh release upload "$tag" "$release_dir/Sha1-Complete.tar.xz" "$release_dir/Sha1-Patch.tar.xz" "$release_dir/Sha1-Nix.tar.xz" --clobber
 
 # 只有主分支当前提交可更新最新版，避免较慢的旧构建覆盖
 latest=false

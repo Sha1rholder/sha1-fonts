@@ -31,7 +31,11 @@ for series in Complete Patch; do
 	pack_archive "$series"
 done
 
+install -Dm644 nix/*.nix Sha1/OFL.txt -t "$stage/Nix/Sha1"
+install -Dm644 Sha1/complete/*.ttf -t "$stage/Nix/Sha1/fonts"
+pack_archive Nix
+
 (
 	cd "$release_dir"
-	sha256sum Sha1-{Complete,Patch}.tar.xz >SHA256SUMS
+	sha256sum Sha1-{Complete,Nix,Patch}.tar.xz >SHA256SUMS
 )
