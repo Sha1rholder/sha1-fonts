@@ -10,12 +10,16 @@ version_at() {
 		-H 'Accept: application/vnd.github.raw+json' | read_version
 }
 
-# 比较整次推送的两个端点，包含一次推送多个提交的情况
-version=$(read_version <pyproject.toml)
-previous=$(version_at "${BEFORE_SHA:?BEFORE_SHA is required}")
-if [[ $version == "$previous" ]]; then
-	printf 'Project version unchanged (%s), skipping release\n' "$version"
-	exit 0
+phase=${1:?expected prepare or publish}
+[[ $phase == prepare || $phase == publish ]] || exit 2
+version=$(uv version --short)
+# 自动发布比较整次推送的端点，手动运行可补发main当前版本
+if [[ $phase == prepare && $GITHUB_EVENT_NAME == push ]]; then
+	previous=$(version_at "${BEFORE_SHA:?BEFORE_SHA is required}")
+	if [[ $version == "$previous" ]]; then
+		printf 'Project version unchanged (%s), skipping release\n' "$version"
+		exit 0
+	fi
 fi
 
 tag="v$version"
@@ -38,6 +42,27 @@ if release=$(gh release view "$tag" --json isDraft,targetCommitish 2>"$release_d
 elif ! grep -qi "release not found" "$release_dir/release-view.err"; then
 	cat "$release_dir/release-view.err" >&2
 	exit 1
+fi
+
+# 在耗时构建前创建标签。重跑只能复用同一提交，绝不移动已有标签
+ref="refs/tags/$tag"
+if [[ $phase == prepare ]]; then
+	existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"$ref\") | .ref")
+fi
+if [[ $phase == prepare && -z $existing ]]; then
+	gh api --method POST "repos/$GH_REPO/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent
+else
+	# 解析到提交，兼容轻量标签和附注标签
+	commit=$(gh api "repos/$GH_REPO/commits/$ref" --jq .sha)
+	if [[ $commit != "$GITHUB_SHA" ]]; then
+		printf 'Expected %s at %s, found %s. Refusing to publish.\n' "$ref" "$GITHUB_SHA" "$commit" >&2
+		exit 1
+	fi
+fi
+
+if [[ $phase == prepare ]]; then
+	echo "publish=true" >> "$GITHUB_OUTPUT"
+	exit 0
 fi
 
 bash .github/scripts/package.sh
@@ -65,7 +90,7 @@ EOF
 
 if [[ $draft_exists == false ]]; then
 	gh release create "$tag" \
-		--target "$GITHUB_SHA" \
+		--verify-tag --target "$GITHUB_SHA" \
 		--title "Sha1 fonts $tag" \
 		--notes-file "$release_dir/notes.md" \
 		--draft

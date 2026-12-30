@@ -40,7 +40,11 @@ uv run --locked python src/main.py verify
 
 字体、构建清单和验证报告不嵌入发布版本号，`head.fontRevision`固定为0
 
-升级版本时运行`uv version <version>`（不带`v`），将[pyproject.toml](../pyproject.toml)和`uv.lock`一起提交。推送到`main`时若版本号变化且构建测试通过，CI自动创建对应Tag的Release并上传`sha1-fonts.tar.xz`。包内[nix/flake.nix](../nix/flake.nix)无外部依赖，提供`nixosModules.default`和`overlays.default`；本地可通过`nix build --no-link -f .github/scripts/test-release.nix`验证实际压缩包
+升级版本时运行`uv version <version>`（不带`v`），将[pyproject.toml](../pyproject.toml)和`uv.lock`一起提交。推送到`main`时若版本号变化，CI会在字体构建前创建版本标签，构建、测试和打包验证通过后再发布Release并上传`sha1-fonts.tar.xz`
+
+若当前版本缺少Release，可在GitHub Actions的`Build and release`中选择`Run workflow`，以`main`运行。若构建失败后标签已指向较早的提交，请重跑该提交的原始发布任务。CI不会移动已有标签或覆盖已发布的版本
+
+包内[nix/flake.nix](../nix/flake.nix)无外部依赖，提供`nixosModules.default`和`overlays.default`；本地可通过`nix build --no-link -f .github/scripts/test-release.nix`验证实际压缩包
 
 ## 完整发布字体
 

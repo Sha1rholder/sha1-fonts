@@ -50,16 +50,24 @@ jobs:
           uv run --frozen ruff check src web
           uv run --frozen ruff format --check src web
 
+      - name: Prepare release tag
+        id: prepare
+        if: github.event_name == 'workflow_dispatch' || !github.event.created
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash .github/scripts/release.sh prepare
+
       - name: Build and verify fonts
         run: uv run --frozen python src/main.py build
 
       - name: Run regression tests
         run: uv run --frozen python -m unittest discover -s src/tests -t src
 
-      - name: Publish if the project version changed
-        if: github.event_name == 'push' && !github.event.created
+      - name: Publish verified fonts
+        if: steps.prepare.outputs.publish == 'true'
         env:
-          BEFORE_SHA: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: bash .github/scripts/release.sh
+        run: bash .github/scripts/release.sh publish
