@@ -117,6 +117,12 @@ def check_font(font, key, config, italic, family_jobs) -> str:
 		bool(os2.fsSelection & 0x40) != italic and bool(head.macStyle & 2) == italic,
 		f"Regular/mac italic flags: {label}",
 	)
+	if not italic:
+		require(
+			bool(os2.ulUnicodeRange2 & (1 << (59 - 32)))
+			and bool(os2.ulCodePageRange1 & (1 << 18)),
+			f"Missing CJK OS/2 ranges: {label}",
+		)
 	require(
 		font["name"].getDebugName(1) == config["complete"]
 		and font["name"].getDebugName(2) == ("Italic" if italic else "Regular")

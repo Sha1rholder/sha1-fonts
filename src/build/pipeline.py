@@ -3,7 +3,7 @@
 import json
 import os
 import subprocess
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import fontTools
 
@@ -23,23 +23,14 @@ from . import complete
 from . import jobs as build_jobs
 
 
-def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
-	"""准备或读取轮廓任务并检查缓存与当前设计一致"""
-	jobs_path = TEMP / "jobs.json"
-	if reuse_outlines:
-		jobs = json.loads(jobs_path.read_text(encoding="ascii"))
-	else:
-		jobs = []
-		for key, config, italic in iter_styles(outlines_only=True):
-			print(
-				f"Preparing {config['complete']} {'Italic' if italic else 'Roman'}",
-				flush=True,
-			)
-			jobs.extend(build_jobs.prepare_jobs(key, config, italic))
-		jobs_path.unlink(missing_ok=True)
-		pending = TEMP / "pending.json"
-		pending.write_text(json.dumps(jobs, indent=2) + "\n", encoding="ascii")
-		with (TEMP / "fontforge.log").open("w", encoding="utf-8") as log:
+def _run_fontforge_batch(batch_index: int, batch: list[BuildJob]) -> tuple[str, str]:
+	"""在独立FontForge进程中处理一组同样式母版，返回版本号和日志"""
+	batch_path = TEMP / f"pending-{batch_index}.json"
+	log_path = TEMP / f"fontforge-{batch_index}.log"
+	version_path = batch_path.with_suffix(".version")
+	batch_path.write_text(json.dumps(batch, indent=2) + "\n", encoding="ascii")
+	try:
+		with log_path.open("w", encoding="utf-8") as log:
 			subprocess.run(
 				[
 					"fontforge",
@@ -47,17 +38,76 @@ def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 					"-script",
 					str(FONTFORGE_SCRIPT),
 					"_outlines",
-					str(pending),
+					str(batch_path),
 				],
 				cwd=ROOT,
 				stdout=log,
 				stderr=subprocess.STDOUT,
 				check=True,
 			)
+		return (
+			version_path.read_text(encoding="ascii").strip(),
+			log_path.read_text(encoding="utf-8"),
+		)
+	finally:
+		batch_path.unlink(missing_ok=True)
+		version_path.unlink(missing_ok=True)
+		log_path.unlink(missing_ok=True)
+
+
+def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
+	"""准备或读取轮廓任务并检查缓存与当前设计一致"""
+	jobs_path = TEMP / "jobs.json"
+	if reuse_outlines:
+		jobs = json.loads(jobs_path.read_text(encoding="ascii"))
+	else:
+		outline_styles = list(iter_styles(outlines_only=True))
+		# 预先计算共享指纹，各样式组并发准备供体和运行FontForge
+		build_jobs.source_fingerprint()
+		with ProcessPoolExecutor(
+			max_workers=min(len(outline_styles), os.process_cpu_count() or 1)
+		) as pool:
+			groups = list(
+				pool.map(
+					_prepare_style_jobs,
+					outline_styles,
+				)
+			)
+		jobs = [job for group in groups for job in group]
+		jobs_path.unlink(missing_ok=True)
+		with ThreadPoolExecutor(
+			max_workers=min(len(groups), os.process_cpu_count() or 1)
+		) as pool:
+			results = list(
+				pool.map(
+					lambda item: _run_fontforge_batch(*item),
+					enumerate(groups),
+				)
+			)
+		versions = {version for version, _ in results}
+		if len(versions) != 1:
+			raise RuntimeError(f"Mismatched FontForge versions: {sorted(versions)}")
+		(TEMP / "fontforge-version.txt").write_text(
+			next(iter(versions)) + "\n", encoding="ascii"
+		)
+		(TEMP / "fontforge.log").write_text(
+			"".join(log for _, log in results), encoding="utf-8"
+		)
+		pending = TEMP / "pending.json"
+		pending.write_text(json.dumps(jobs, indent=2) + "\n", encoding="ascii")
 		pending.replace(jobs_path)
 		print(f"FontForge prepared {len(jobs)} masters", flush=True)
 	build_jobs.validate_jobs(jobs)
 	return jobs
+
+
+def _prepare_style_jobs(style):
+	key, config, italic = style
+	print(
+		f"Preparing {config['complete']} {'Italic' if italic else 'Roman'}",
+		flush=True,
+	)
+	return build_jobs.prepare_jobs(key, config, italic)
 
 
 def build_fonts(reuse_outlines: bool = False) -> None:

@@ -1,6 +1,12 @@
 name: Build and deploy website
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "web/**"
+      - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "web/**"
@@ -40,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
-      group: pages-build-${{ github.ref }}-${{ github.event_name }}
+      group: pages-build-${{ github.ref }}
       cancel-in-progress: true
     outputs:
       artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
@@ -82,6 +88,14 @@ jobs:
           if ! uv run --frozen python -c 'import sys; sys.path.insert(0, "src"); from lib import complete_font_path, iter_styles; sys.exit(0 if all(complete_font_path(c, i).is_file() for _, c, i in iter_styles()) else 1)'; then
             uv run --frozen python src/main.py build
           fi
+
+      - name: Cache web font subsets
+        uses: actions/cache@v6
+        with:
+          path: sha1-fonts/temp/web-fonts
+          key: web-fonts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('sha1-fonts/*.otf', 'web/build.py', 'web/index.html', 'uv.lock') }}
+          restore-keys: |
+            web-fonts-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Build website
         run: uv run --frozen python web/build.py

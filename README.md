@@ -31,7 +31,7 @@
 
 ## NixOS
 
-在`/etc/nixos/flake.nix`中添加Release压缩包作为输入。将`sha1-fonts`加入现有的`outputs`参数，并将模块加入对应主机的`modules`列表。以下示例中的`my-host`替换为你的主机名
+在`/etc/nixos/flake.nix`中引入Release压缩包并启用模块（`my-host`替换为你的主机名）：
 
 ```nix
 {
@@ -44,6 +44,11 @@
       modules = [
         ./configuration.nix
         sha1-fonts.nixosModules.default
+        {
+          fonts.sha1.enable = true;
+          # 如需设为系统默认字体，启用下一行
+          # fonts.sha1.setDefault = true;
+        }
       ];
     };
   };

@@ -99,7 +99,12 @@
 				}
 				if (!different(images[0], images[1])) return null;
 			}
-			await guards();
+			try {
+				await guards();
+			} catch {
+				localFonts.delete(key);
+				return null;
+			}
 			document.fonts.add(face);
 			const canvas = document.createElement("canvas");
 			const context = canvas.getContext("2d");

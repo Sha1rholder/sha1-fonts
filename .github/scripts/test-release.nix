@@ -7,6 +7,7 @@ let
   release = getFlake "tarball+file://${archive}?sha=${builtins.hashFile "sha256" archive}";
   system = builtins.currentSystem;
   pkgs = nixpkgs.legacyPackages.${system};
+  overlayPackage = (pkgs.extend release.overlays.default).sha1-fonts;
   evaluate =
     settings:
     (nixpkgs.lib.nixosSystem {
@@ -37,6 +38,7 @@ assert (defaults asDefault).monospace == [ "Sha1 Terminal" ];
 assert (defaults asDefault).sansSerif == [ "Sha1 Sans" ];
 assert (defaults asDefault).serif == [ "Sha1 Serif" ];
 assert packages asDefault == packages all;
+assert overlayPackage == builtins.head (packages all);
 pkgs.runCommand "check-sha1-release" { } ''
   package=${builtins.head (packages all)}
   test -f "$package/share/fonts/opentype/Sha1IDE-VariableFont_wdth,wght.otf"

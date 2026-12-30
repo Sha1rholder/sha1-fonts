@@ -12,6 +12,8 @@ runs:
           sha1-fonts/temp/downloads
           sha1-fonts/temp/noto
         key: fonts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'noto.lock.toml', 'uv.lock', 'src/noto.py') }}
+        restore-keys: |
+          fonts-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Install locked Python dependencies
       shell: bash

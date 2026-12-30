@@ -20,7 +20,7 @@ def run_jobs(jobs_path: Path) -> None:
 		patch_master(job, donors)
 	for donor in donors.values():
 		donor.close()
-	jobs_path.with_name("fontforge-version.txt").write_text(
+	jobs_path.with_suffix(".version").write_text(
 		str(fontforge.version()) + "\n", encoding="ascii"
 	)
 	print(f"Patched {len(jobs)} masters with FontForge {fontforge.version()}")

@@ -95,6 +95,7 @@ class Merger:
 			if self.hvar.AdvWidthMap
 			else {name: i for i, name in enumerate(self.order)}
 		)
+		self.cjk_codepage_ranges = (0, 0)
 
 	def put(self, cp, name, program, metrics, var_index):
 		target = self.cmap.get(cp)
@@ -216,6 +217,11 @@ class Merger:
 				(advance if fixed else regular, bearing),
 				(outer << 16) | index,
 			)
+		cjk_os2 = cast(Any, source["OS/2"])
+		self.cjk_codepage_ranges = (
+			self.cjk_codepage_ranges[0] | cjk_os2.ulCodePageRange1,
+			self.cjk_codepage_ranges[1] | cjk_os2.ulCodePageRange2,
+		)
 		append_regions(self.hvar.VarStore, supports, list(widths))
 
 	def finish(self):
@@ -234,6 +240,10 @@ class Merger:
 						if table.format == 12 or cp <= 0xFFFF
 					}
 				)
+		os2 = cast(Any, self.font["OS/2"])
+		os2.recalcUnicodeRanges(self.font)
+		os2.ulCodePageRange1 |= self.cjk_codepage_ranges[0]
+		os2.ulCodePageRange2 |= self.cjk_codepage_ranges[1]
 
 
 def variable_program(
