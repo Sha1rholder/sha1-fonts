@@ -207,6 +207,12 @@ def flag_one(glyph, angle, family):
 	glyph.width = width
 
 
+def widen_quote(glyph, width):
+	"""将单引号居中放入对应双引号的步进宽度"""
+	glyph.transform((1, 0, 0, 1, (width - glyph.width) / 2, 0))
+	glyph.width = width
+
+
 def patch_latin(target, base, cjk, quotes, job: BuildJob, em_dash) -> None:
 	"""按家族选择拉丁重绘供体并执行对应修改"""
 	for codepoint in (0x2A, 0x2D, 0x2026):
@@ -229,3 +235,11 @@ def patch_latin(target, base, cjk, quotes, job: BuildJob, em_dash) -> None:
 			glyph = transforms.copy_glyph(target, quotes, codepoint)
 			if job["family"] == "mono":
 				transforms.fit_mono(glyph, base[0x4F].width)
+			elif codepoint in (0x2018, 0x2019):
+				widen_quote(
+					glyph, quotes[0x201C if codepoint == 0x2018 else 0x201D].width
+				)
+	elif job["family"] == "serif":
+		for codepoint, reference in ((0x2018, 0x201C), (0x2019, 0x201D)):
+			glyph = transforms.copy_glyph(target, base, codepoint)
+			widen_quote(glyph, base[reference].width)

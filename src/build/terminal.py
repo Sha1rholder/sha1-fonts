@@ -10,17 +10,20 @@ CELL = 600
 
 
 def fit_master(cp, entry):
-	"""在取整前调整IDE母版，括号保留全部原始坐标"""
+	"""在取整前调整IDE母版，括号恢复为双格并按1000到1200居中对齐"""
 	width = entry["width"]
-	double = cp in PUNCTUATION and cp not in (0xFF08, 0xFF09)
-	advance = 2 * CELL if double else CELL
+	advance = 2 * CELL if cp in PUNCTUATION else CELL
 	contours = entry["contours"]
 	if cp == 0x2026:
 		# 三个点分别对齐新字格的三等分中心
 		contours.sort(key=lambda contour: min(p[0] for p in contour))
 	for index, contour in enumerate(contours):
-		if cp in (0xFF08, 0xFF09):
-			offset = 0
+		if cp == 0xFF08:
+			# 居中+100后再向左外移200（外侧留白366、内侧留白346）
+			offset = 233
+		elif cp == 0xFF09:
+			# 居中+100后再向右外移200，与左括号镜像对称
+			offset = 300
 		elif cp in PUNCTUATION:
 			offset = (
 				PUNCTUATION_RIGHT_SHIFT["terminal"] - PUNCTUATION_RIGHT_SHIFT["mono"]

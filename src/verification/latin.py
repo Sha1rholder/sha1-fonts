@@ -7,7 +7,7 @@ from copy import deepcopy
 from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.boundsPen import BoundsPen
 
-from lib import QUOTES
+from lib import QUOTES, SINGLE_QUOTES
 
 from .geometry import (
 	best_cmap,
@@ -24,8 +24,9 @@ from .geometry import (
 
 
 def check_quotes(font, quotes, family, position):
-	"""核对引号沿用对应样式的Serif轮廓并只作预期等宽适配"""
-	for cp in QUOTES:
+	"""核对引号沿用对应样式的Serif轮廓并只作预期等宽或单引号增宽适配"""
+	codepoints = SINGLE_QUOTES if family == "serif" else QUOTES
+	for cp in codepoints:
 		glyph = outline(font, best_cmap(font)[cp])
 		source = outline(quotes, best_cmap(quotes)[cp])
 		require(
@@ -41,6 +42,17 @@ def check_quotes(font, quotes, family, position):
 				source,
 				scale_x=scale,
 				offset_x=(width - scale * (left + right)) / 2,
+			)
+		elif cp in SINGLE_QUOTES:
+			reference = 0x201C if cp == 0x2018 else 0x201D
+			expected_width = quotes["hmtx"][best_cmap(quotes)[reference]][0]
+			source_width = quotes["hmtx"][best_cmap(quotes)[cp]][0]
+			check_source_points(
+				glyph, source, offset_x=(expected_width - source_width) / 2
+			)
+			require(
+				width == expected_width,
+				f"Quote advance: {position} {cp:04X}",
 			)
 		else:
 			check_source_points(glyph, source)

@@ -105,7 +105,7 @@ class WebAssets(unittest.TestCase):
 			cmap = best_cmap(font)
 			for location in ({"wght": 100, "wdth": 62.5}, {"wght": 650, "wdth": 81.25}):
 				glyphs = font.getGlyphSet(location=location)
-				for text, width in (("0（）—…", 600), ("文件：；！？", 1200)):
+				for text, width in (("0—…", 600), ("文件（）：；！？", 1200)):
 					for char in text:
 						self.assertEqual(glyphs[cmap[ord(char)]].width, width)
 

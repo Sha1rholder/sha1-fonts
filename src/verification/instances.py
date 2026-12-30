@@ -59,6 +59,8 @@ def check_instance(
 		em_dash.close()
 	if quotes is not None:
 		latin.check_quotes(instance, quotes, job["family"], position)
+	elif job["family"] == "serif":
+		latin.check_quotes(instance, base, job["family"], position)
 	if job["family"] == "sans" and 0x6C in cmap:
 		latin.check_sans_l(instance, cjk, position)
 	if job["family"] == "mono":

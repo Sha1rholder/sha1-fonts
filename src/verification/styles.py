@@ -8,18 +8,18 @@ from fontTools.pens.areaPen import AreaPen
 from fontTools.varLib.instancer import instantiateVariableFont
 
 import lib as sources
-from lib import FAMILIES, QUOTES, complete_font_path, italic_styles
+from lib import FAMILIES, QUOTES, SINGLE_QUOTES, complete_font_path, italic_styles
 
 from .geometry import best_cmap, bounds, outline, replace_outline, require
 
 ITALIC_CODEPOINTS = {
 	"sans": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x6C, 0x7C, 0x2014, 0x2026, *QUOTES},
-	"serif": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x7C, 0x2014, 0x2026},
+	"serif": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x7C, 0x2014, 0x2026, *SINGLE_QUOTES},
 }
 SLANTED_CODEPOINTS = {
 	"sans": {0x6C},
-	"mono": set(),
 	"serif": set(),
+	"mono": set(),
 }
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 EPOCH = 3856896000
-OUTLINE_DESIGN_VERSION = 17
+OUTLINE_DESIGN_VERSION = 18
 WEIGHTS = {
 	100: "Thin",
 	200: "ExtraLight",
@@ -21,8 +21,9 @@ WEIGHTS = {
 WIDTHS = {62.5: "ExtraCondensed", 75: "Condensed", 87.5: "SemiCondensed", 100: ""}
 PUNCTUATION_TOP_REFERENCE = 0x4E2D  # 以同字重“中”的上界作为满高汉字顶线
 PUNCTUATION_DOT_SHIFT = 16
-PUNCTUATION_RIGHT_SHIFT = {"sans": 150, "mono": 150, "terminal": 200, "serif": 150}
-QUOTES = (0x2018, 0x2019, 0x201C, 0x201D)
+PUNCTUATION_RIGHT_SHIFT = {"sans": 150, "serif": 150, "mono": 150, "terminal": 200}
+SINGLE_QUOTES = (0x2018, 0x2019)
+QUOTES = (*SINGLE_QUOTES, 0x201C, 0x201D)
 PUNCTUATION = (0x3001, 0x3002, 0xFF01, 0xFF08, 0xFF09, 0xFF0C, 0xFF1A, 0xFF1B, 0xFF1F)
 
 
@@ -68,7 +69,7 @@ class BuildJob(OutlineDesign):
 
 
 SANS_MODIFIED = (*map(ord, "*-01Ol|—…"), *QUOTES)
-SERIF_MODIFIED = tuple(map(ord, "*-01O|—…"))
+SERIF_MODIFIED = (*map(ord, "*-01O|—…"), *SINGLE_QUOTES)
 FAMILIES: dict[str, FamilyConfig] = {
 	"sans": {
 		"complete": "Sha1 Sans",
@@ -78,14 +79,6 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"codepoints": (*SANS_MODIFIED, *PUNCTUATION),
 		"italic_codepoints": SANS_MODIFIED,
 	},
-	"mono": {
-		"complete": "Sha1 IDE",
-		"source": "Noto_Sans_Mono",
-		"cjk": "Noto_Sans_SC",
-		"minimum": 100,
-		"codepoints": (*SANS_MODIFIED, *PUNCTUATION),
-		"italic_codepoints": (),
-	},
 	"serif": {
 		"complete": "Sha1 Serif",
 		"source": "Noto_Serif",
@@ -93,6 +86,14 @@ FAMILIES: dict[str, FamilyConfig] = {
 		"minimum": 200,
 		"codepoints": (*SERIF_MODIFIED, *PUNCTUATION),
 		"italic_codepoints": SERIF_MODIFIED,
+	},
+	"mono": {
+		"complete": "Sha1 IDE",
+		"source": "Noto_Sans_Mono",
+		"cjk": "Noto_Sans_SC",
+		"minimum": 100,
+		"codepoints": (*SANS_MODIFIED, *PUNCTUATION),
+		"italic_codepoints": (),
 	},
 }
 

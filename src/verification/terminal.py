@@ -41,7 +41,7 @@ def check_metrics(font):
 	)
 	cmap = best_cmap(font)
 	for cp in FAMILIES["terminal"]["codepoints"]:
-		expected = 2 * CELL if chr(cp) in "、。，：；！？" else CELL
+		expected = 2 * CELL if chr(cp) in "、。，：；！？（）" else CELL
 		require(metrics[cmap[cp]][0] == expected, f"Terminal symbol advance: {cp:04X}")
 	for width, chars in (
 		(0, "\u0301\u200b\u200d"),
@@ -86,8 +86,10 @@ def check_grid(font, jobs):
 				shift = (font["hmtx"][name][0] - source[original].width) / 2
 				if cp in PUNCTUATION:
 					shift = (
-						0
-						if cp in (0xFF08, 0xFF09)
+						233
+						if cp == 0xFF08
+						else 300
+						if cp == 0xFF09
 						else PUNCTUATION_RIGHT_SHIFT["terminal"]
 						- PUNCTUATION_RIGHT_SHIFT["mono"]
 					)

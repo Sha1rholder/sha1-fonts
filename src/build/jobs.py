@@ -54,9 +54,12 @@ def prepare_jobs(
 	work = TEMP / key / ("italic" if italic else "normal")
 	work.mkdir(parents=True, exist_ok=True)
 	jobs: list[BuildJob] = []
+	base_codepoints = tuple(map(ord, "*-.01>Ol|—…"))
+	if key == "serif":
+		base_codepoints = (*base_codepoints, *QUOTES)
 	with (
 		sources.subset_font(
-			variable_path(config["source"], italic), tuple(map(ord, "*-.01>Ol|—…"))
+			variable_path(config["source"], italic), base_codepoints
 		) as base,
 		sources.subset_font(
 			variable_path(config["cjk"]),

@@ -3,7 +3,7 @@
 (() => {
 	const $ = (selector) => document.querySelector(selector);
 	const specimens = [...document.querySelectorAll(".specimen")];
-	const familyNames = {sans: "Sans", mono: "IDE", terminal: "Terminal", serif: "Serif"};
+	const familyNames = {sans: "Sans", serif: "Serif", mono: "IDE", terminal: "Terminal"};
 	const kindNames = {complete: "Sha1完整字体", noto: "原版Noto"};
 	for (const specimen of specimens) {
 		specimen.setAttribute("role", "group");
