@@ -47,7 +47,7 @@ uv run --locked python src/main.py verify
 
 在仓库根目录运行`uv version 0.2.0`指定新版本，将[pyproject.toml](../pyproject.toml)和`uv.lock`一起提交。版本号由`[project].version`决定，填写时不带`v`
 
-推送到`main`时，CI比较整次推送前后的版本号。只有版本号改变且构建、验证和测试通过，才会发布对应的Release，例如`v0.2.0`。CI只上传`sha1-fonts.tar.xz`，将SHA-256写入发布说明。包内保留`complete/`、`patch/`、许可证、构建清单和验证报告，根目录的flake提供完整字体包和Home Manager模块
+推送到`main`时，CI比较整次推送前后的版本号。只有版本号改变且构建、验证和测试通过，才会发布对应的Release，例如`v0.2.0`。CI只上传`sha1-fonts.tar.xz`，将SHA-256写入发布说明。包内保留`complete/`、`patch/`、许可证、构建清单和验证报告，包内的[flake.nix](../nix/flake.nix)仅提供`nixosModules.default`，使用用户系统的nixpkgs安装预编译字体。发布前运行`nix build --no-link -f .github/scripts/test-release.nix`，从实际压缩包检查整套字体的安装内容、许可证和三类默认字体设置
 
 手动启动工作流只构建和测试。发布失败时可重跑原推送的工作流，已发布的版本不会被覆盖
 

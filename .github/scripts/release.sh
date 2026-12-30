@@ -37,6 +37,7 @@ if release=$(gh release view "$tag" --json isDraft,targetCommitish); then
 fi
 
 bash .github/scripts/package.sh
+nix build --no-link -f .github/scripts/test-release.nix
 
 (
 	cd "$release_dir"
@@ -47,7 +48,7 @@ Download `sha1-fonts.tar.xz` and extract it.
 
 - Install the fonts in `complete/` for standalone use.
 - Use `patch/` with the corresponding Noto families.
-- Use the archive as a Nix flake to install the complete fonts with Nix or Home Manager.
+- Use the archive as a flake input and import `nixosModules.default` to install prebuilt fonts on NixOS.
 
 The archive includes the OFL license, build manifest and verification report.
 

@@ -31,37 +31,42 @@ Noto系列的字体补丁，对中英混输时的易混淆字符实现更高区�
 
 从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)下载并解压`sha1-fonts.tar.xz`。直接使用时安装`Sha1/complete/`中的OTF。已有Noto且只想替换部分字形时，安装`Sha1/patch/`中的补丁，并在字体列表中将它排在对应的Noto字体之前
 
-## Nix
+## NixOS
 
-同一个压缩包也是Nix flake，默认安装全部5个完整字体。旧配置请将下载文件名改为`sha1-fonts.tar.xz`
-
-在系统flake中添加输入，复用已有的nixpkgs：
+在`/etc/nixos/flake.nix`中添加Release压缩包作为输入。将`sha1-fonts`加入现有的`outputs`参数，并将模块加入对应主机的`modules`列表。以下示例中的`my-host`替换为你的主机名
 
 ```nix
-inputs.sha1-fonts = {
-  url = "https://github.com/Sha1rholder/sha1-fonts/releases/latest/download/sha1-fonts.tar.xz";
-  inputs.nixpkgs.follows = "nixpkgs";
-};
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs.sha1-fonts.url =
+    "https://github.com/Sha1rholder/sha1-fonts/releases/latest/download/sha1-fonts.tar.xz";
+
+  outputs = { nixpkgs, sha1-fonts, ... }: {
+    nixosConfigurations.my-host = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        sha1-fonts.nixosModules.default
+      ];
+    };
+  };
+}
 ```
 
-将`sha1-fonts`加入`outputs`参数。在已启用Home Manager的NixOS模块中配置：
+在`configuration.nix`中启用后，Nix会安装`complete/`中的全部预编译OTF，包括Sha1 Sans、Sha1 Sans Mono和Sha1 Serif，无需本地编译字体
 
 ```nix
-home-manager.sharedModules = [ sha1-fonts.homeManagerModules.default ];
+fonts.sha1.enable = true;
 ```
 
-在用户的Home Manager配置中启用：
+如需将三个家族分别设为系统默认的无衬线、等宽和衬线字体，再添加`fonts.sha1.setDefault = true;`
 
-```nix
-fonts.sha1 = {
-  enable = true;
-  setDefault = true;
-};
+在`/etc/nixos`下运行以下命令应用配置。以后升级字体时，先运行`nix flake update sha1-fonts`再重新应用配置
+
+```sh
+sudo nixos-rebuild switch --flake .#my-host
 ```
 
-省略`setDefault`只安装字体，保留现有默认字体设置。也可以直接使用`sha1-fonts.packages.${pkgs.stdenv.hostPlatform.system}.default`
-
-运行`nix flake update sha1-fonts`更新到最新发布版。需要在其他机器上复现旧版时，将URL中的`latest/download`替换为`download/v版本号`，指向该版本的固定下载地址
+如需固定版本，将URL中的`latest/download`替换为`download/v版本号`，选择提供`sha1-fonts.tar.xz`的Release
 
 # 字形变化
 
