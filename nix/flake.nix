@@ -31,7 +31,7 @@
           fonts.packages = [ package ];
           fonts.fontconfig.defaultFonts = lib.mkIf cfg.setDefault {
             sansSerif = [ "Sha1 Sans" ];
-            monospace = [ "Sha1 IDE" ];
+            monospace = [ "Sha1 Terminal" ];
             serif = [ "Sha1 Serif" ];
           };
         };
