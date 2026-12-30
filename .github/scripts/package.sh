@@ -8,7 +8,7 @@ mkdir -p "$release_dir"
 stage=$(mktemp -d "$release_dir/package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 
-# 固定归档顺序和元数据，便于按压缩包摘要判断是否需要发布
+# 固定归档顺序和元数据，使相同输入的压缩包摘要可复现
 pack_archive() {
 	tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
 		-cJf "$release_dir/Sha1-$1.tar.xz" -C "$stage/$1" Sha1

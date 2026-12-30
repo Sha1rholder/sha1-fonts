@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # 后续推送不能挤掉正在等待发布的版本
+  queue: max
 
 jobs:
   release:
@@ -48,9 +49,10 @@ jobs:
       - name: Run regression tests
         run: uv run --frozen python -m unittest discover -s src/tests -t src
 
-      - name: Package and publish release
+      - name: Publish if the project version changed
+        if: github.event_name == 'push' && !github.event.created
         env:
-          SHA1_RELEASE_NUMBER: ${{ github.run_number }}
+          BEFORE_SHA: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: bash .github/scripts/release.sh

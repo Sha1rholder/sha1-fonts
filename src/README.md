@@ -2,7 +2,7 @@
 
 字形需求以[根目录README](../README.md)为准，本文记录实现、构建和验证方式
 
-发布工作流的第`N`次运行使用Release标签`vN`，字体、构建清单和验证报告不嵌入发布编号。字体格式必需的`head.fontRevision`固定为0。自定义艺术字`O`和原生Italic样式以根目录README为准
+字体、构建清单和验证报告不嵌入发布版本号。字体格式必需的`head.fontRevision`固定为0。自定义艺术字`O`和原生Italic样式以根目录README为准
 
 ## 快速开始
 
@@ -26,9 +26,15 @@ uv run python src/main.py --reuse-outlines
 
 中间供体、轮廓JSON、任务文件和FontForge日志位于`Sha1/temp/build/`。轻量补丁位于`Sha1/patch/`，完整字体位于`Sha1/complete/`，清单、验证报告和派生字体许可证分别位于`Sha1/manifest.json`、`Sha1/verification.json`和`Sha1/OFL.txt`
 
-发布CI构建并验证后，生成Complete、Patch和Nix三个`tar.xz`包。仅当三个压缩包的SHA-256均与GitHub最新正式版一致时跳过发布。旧版缺少任一包时会发布新版本
-
 缓存任务包含`outline_design_version`。字符集、构造斜体列表、轮廓设计版本或标点参数不匹配时，复用构建和单独验证都会拒绝旧缓存，需运行一次完整构建
+
+## 发布
+
+在仓库根目录运行`uv version 0.2.0`指定新版本，将[pyproject.toml](../pyproject.toml)和`uv.lock`一起提交。版本号由`[project].version`决定，填写时不带`v`
+
+推送到`main`时，CI比较整次推送前后的版本号。只有版本号改变且构建、验证和测试通过，才会发布对应的Release，例如`v0.2.0`。即使字体内容相同也会发布新版本，发布说明包含Complete、Patch和Nix三个压缩包的SHA-256
+
+手动启动工作流只构建和测试。发布失败时可重跑原推送的工作流，已发布的版本不会被覆盖
 
 ## 轻量补丁发布字体
 
