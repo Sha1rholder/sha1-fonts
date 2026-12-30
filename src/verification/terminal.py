@@ -41,7 +41,7 @@ def check_metrics(font):
 	)
 	cmap = best_cmap(font)
 	for cp in FAMILIES["terminal"]["codepoints"]:
-		expected = 2 * CELL if chr(cp) in "—…、。，：；！？" else CELL
+		expected = 2 * CELL if chr(cp) in "、。，：；！？" else CELL
 		require(metrics[cmap[cp]][0] == expected, f"Terminal symbol advance: {cp:04X}")
 	for width, chars in (
 		(0, "\u0301\u200b\u200d"),
@@ -58,7 +58,7 @@ def check_metrics(font):
 
 
 def check_grid(font, jobs):
-	"""逐点对照已独立核验的IDE轮廓，仅允许固定字格所需的水平位移"""
+	"""逐点对照已独立核验的IDE轮廓，核验固定字格内的位移与缩放"""
 	check_metrics(font)
 	weights = family_weights(FAMILIES["terminal"])
 	midpoints = list(
@@ -91,24 +91,46 @@ def check_grid(font, jobs):
 						else PUNCTUATION_RIGHT_SHIFT["terminal"]
 						- PUNCTUATION_RIGHT_SHIFT["mono"]
 					)
-				if cp == 0x2026:
+				if cp == 0x2014:
+					line = contour_glyph(actual, 0)
+					for (x, y), (u, v) in zip(
+						line.coordinates,
+						contour_glyph(expected, 0).coordinates,
+						strict=True,
+					):
+						offset = 2 * shift if u > source[original].width / 2 else 0
+						require(
+							0 <= x <= CELL and abs(x - u - offset) <= 1.1 and y == v,
+							label,
+						)
+					compare_points(
+						contour_glyph(actual, 1),
+						contour_glyph(expected, 1),
+						shift,
+						label,
+					)
+				elif cp == 0x2026:
 					for center, dot, original_dot in zip(
-						(CELL / 3, CELL, 5 * CELL / 3),
+						(CELL / 6, CELL / 2, 5 * CELL / 6),
 						ordered_dots(actual),
 						ordered_dots(expected),
 						strict=True,
 					):
 						left, _, right, _ = contour_bounds(dot, 0)
 						require(abs((left + right) / 2 - center) <= 1, label)
-						original_left, _, original_right, _ = contour_bounds(
-							original_dot, 0
+						require(
+							center - CELL / 6 < left < right < center + CELL / 6, label
 						)
-						compare_points(
-							dot,
-							original_dot,
-							center - (original_left + original_right) / 2,
-							label,
-						)
+						x0, y0, x1, y1 = contour_bounds(original_dot, 0)
+						cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+						for (x, y), (u, v) in zip(
+							dot.coordinates, original_dot.coordinates, strict=True
+						):
+							require(
+								abs(x - center - (u - cx) * 0.8) <= 1.5
+								and abs(y - cy - (v - cy) * 0.8) <= 1.1,
+								label,
+							)
 				else:
 					compare_points(actual, expected, shift, label)
 	return len(midpoints)

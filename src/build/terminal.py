@@ -10,11 +10,9 @@ CELL = 600
 
 
 def fit_master(cp, entry):
-	"""在取整前平移IDE母版，括号保留全部原始坐标"""
+	"""在取整前调整IDE母版，括号保留全部原始坐标"""
 	width = entry["width"]
-	double = cp in (0x2014, 0x2026) or (
-		cp in PUNCTUATION and cp not in (0xFF08, 0xFF09)
-	)
+	double = cp in PUNCTUATION and cp not in (0xFF08, 0xFF09)
 	advance = 2 * CELL if double else CELL
 	contours = entry["contours"]
 	if cp == 0x2026:
@@ -27,8 +25,21 @@ def fit_master(cp, entry):
 			offset = (
 				PUNCTUATION_RIGHT_SHIFT["terminal"] - PUNCTUATION_RIGHT_SHIFT["mono"]
 			)
+		elif cp == 0x2014 and index == 0:
+			# 仅收短横线，保留两侧留白和第二条轮廓的圆点形状
+			for point in contour:
+				if point[0] > width / 2:
+					point[0] += advance - width
+			continue
 		elif cp == 0x2026:
-			offset = (advance - width) * (2 * index + 1) / 6
+			# 等比缩小，避免最粗字重的相邻圆点粘连
+			center_x = width * (2 * index + 1) / 6
+			ys = [point[1] for point in contour]
+			center_y = (min(ys) + max(ys)) / 2
+			for point in contour:
+				point[0] = (point[0] - center_x) * 0.8 + advance * (2 * index + 1) / 6
+				point[1] = (point[1] - center_y) * 0.8 + center_y
+			continue
 		else:
 			offset = (advance - width) / 2
 		for point in contour:
