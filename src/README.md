@@ -6,10 +6,12 @@
 
 ## 快速开始
 
+使用Nix时，在仓库根目录运行`nix develop`进入开发环境，再运行`uv sync --frozen`同步Python依赖。开发环境提供Python 3.15、uv、FontForge、HarfBuzz命令行工具、jq和xz，uv使用Nix提供的Python
+
 从仓库根目录运行：
 
 ```sh
-uv run python src/main.py
+uv run python src/main.py build
 uv run python -m unittest discover -s src/tests -t src
 ```
 
