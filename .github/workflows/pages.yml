@@ -38,11 +38,42 @@ defaults:
     shell: nix develop --no-update-lock-file -c bash -euo pipefail {0}
 
 jobs:
-  build:
+  guard:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_sha == github.sha)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: Decide whether Pages should run now
+        id: check
+        shell: bash -euo pipefail {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME != push ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 同一次推送也触发发布时，等待发布成功后由workflow_run启动Pages
+          if [[ -n $BEFORE_SHA && $BEFORE_SHA != 0000000000000000000000000000000000000000 ]]; then
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE_SHA...$GITHUB_SHA" --jq '.files[].filename') || files=""
+            # 此正则需与release.yml中的on.push.paths保持同步
+            if grep -Eq '^(src/|nix/|flake\.nix$|flake\.lock$|pyproject\.toml$|uv\.lock$|noto\.lock\.toml$|\.github/actions/setup/|\.github/scripts/|\.github/workflows/release\.yml$)' <<<"$files"; then
+              echo "Release-tracked files changed; deferring Pages build to workflow_run"
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: guard
+    if: needs.guard.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -79,13 +110,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=$(gh release view --json tagName,assets --jq 'select(any(.assets[]; .name == "sha1-fonts.tar.xz")) | .tagName' || true)
-          if [[ -n $tag ]]; then
-            gh release download "$tag" --pattern sha1-fonts.tar.xz --output - |
-              tar -xJf - --wildcards 'sha1-fonts/*.otf' sha1-fonts/OFL.txt || true
-          fi
-          # 尚无发布或旧版压缩包缺少当前家族时，从源码构建全部字体
-          if ! uv run --frozen python -c 'import sys; sys.path.insert(0, "src"); from lib import complete_font_path, iter_styles; sys.exit(0 if all(complete_font_path(c, i).is_file() for _, c, i in iter_styles()) else 1)'; then
+          # 只使用当前版本的字体，避免发布尚未完成时取到旧版
+          tag="v$(uv version --short)"
+          if ! gh release download "$tag" --pattern sha1-fonts.tar.xz --output - |
+            tar -xJf - --wildcards 'sha1-fonts/*.otf' sha1-fonts/OFL.txt ||
+            ! uv run --frozen python -c 'import sys; sys.path.insert(0, "src"); from lib import complete_font_path, iter_styles; sys.exit(0 if all(complete_font_path(c, i).is_file() for _, c, i in iter_styles()) else 1)'; then
             uv run --frozen python src/main.py build
           fi
 
