@@ -3,7 +3,7 @@
 from fontTools.ttLib import TTFont
 
 from build import masters
-from lib import BuildJob, FamilyConfig
+from lib import PUNCTUATION_RIGHT_SHIFT, BuildJob, FamilyConfig
 
 from . import custom, interpolation, latin, punctuation, styles
 from .geometry import best_cmap
@@ -38,7 +38,7 @@ def check_instance(
 	latin.check_middle_alignment(instance, base, position)
 	latin.check_ellipsis(instance, base, cjk, position)
 	if not job["italic"]:
-		shift = 150
+		shift = PUNCTUATION_RIGHT_SHIFT[job["family"]]
 		punctuation.check_punctuation(instance, cjk, position, shift)
 		punctuation.check_shifted_cjk_punctuation(instance, cjk, position, shift)
 		punctuation.check_parentheses(instance, cjk, position)

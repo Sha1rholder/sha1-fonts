@@ -4,6 +4,7 @@ import base64
 import io
 import json
 import sys
+import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -59,6 +60,7 @@ FIXTURES = {
 
 class Handler(SimpleHTTPRequestHandler):
 	failed_once = False
+	failure_lock = threading.Lock()
 
 	def __init__(self, *args, **kwargs):
 		super().__init__(*args, directory=str(DIST), **kwargs)
@@ -87,14 +89,14 @@ class Handler(SimpleHTTPRequestHandler):
 		if self.path.endswith(".woff2"):
 			if mode == "slow":
 				time.sleep(2)
-			if (
-				mode == "failure"
-				and "/mono-complete-" in self.path
-				and not Handler.failed_once
-			):
-				Handler.failed_once = True
-				self.send_error(503, "Intentional font failure")
-				return
+			if mode == "failure" and "/mono-complete-" in self.path:
+				with Handler.failure_lock:
+					should_fail = not Handler.failed_once
+					if should_fail:
+						Handler.failed_once = True
+				if should_fail:
+					self.send_error(503, "Intentional font failure")
+					return
 		super().do_GET()
 
 

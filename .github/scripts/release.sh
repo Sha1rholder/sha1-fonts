@@ -20,11 +20,12 @@ fi
 
 tag="v$version"
 git check-ref-format "refs/tags/$tag"
-release_dir="Sha1/temp/release"
+release_dir="sha1-fonts/temp/release"
+mkdir -p "$release_dir"
 draft_exists=false
 
 # 已发布的版本保持不变，仅允许同一提交重跑补完草稿
-if release=$(gh release view "$tag" --json isDraft,targetCommitish); then
+if release=$(gh release view "$tag" --json isDraft,targetCommitish 2>"$release_dir/release-view.err"); then
 	if [[ $(jq -r '.isDraft' <<<"$release") == false ]]; then
 		printf 'Release %s is already published\n' "$tag"
 		exit 0
@@ -34,6 +35,9 @@ if release=$(gh release view "$tag" --json isDraft,targetCommitish); then
 		exit 1
 	fi
 	draft_exists=true
+elif ! grep -qi "release not found" "$release_dir/release-view.err"; then
+	cat "$release_dir/release-view.err" >&2
+	exit 1
 fi
 
 bash .github/scripts/package.sh
@@ -46,7 +50,7 @@ nix build --no-link -f .github/scripts/test-release.nix
 	cat <<'EOF'
 Download `sha1-fonts.tar.xz` and extract it.
 
-- Install the fonts in `Sha1/complete/`. No additional Noto fonts are required.
+- Install the OTF fonts in `sha1-fonts/`. No additional Noto fonts are required.
 - Use the archive as a flake input and import `nixosModules.default` to install prebuilt fonts on NixOS.
 
 The archive includes the OFL license, build manifest and verification report.

@@ -16,13 +16,13 @@ uv run --locked python -m http.server 8766 --bind 127.0.0.1 --directory dist
 
 网页构建会自动准备[锁定的Noto来源](../noto.lock.toml)，与字体构建共用同一套供体和许可证。Sha1和Noto子集使用CFF2轮廓，以WOFF2传输。字符覆盖检测字体使用静态CFF轮廓
 
-修改HTML、CSS或JS后重新运行网页构建。字体子集缓存位于`Sha1/temp/web-fonts/`，按来源文件、字符集和fontTools版本复用；生成的`dist/`和缓存不提交Git
+修改HTML、CSS或JS后重新运行网页构建。字体子集缓存位于`sha1-fonts/temp/web-fonts/`，按来源文件、字符集和fontTools版本复用；生成的`dist/`和缓存不提交Git
 
 整个`dist/`可直接交给静态托管服务。页面和字体使用相对路径，兼容GitHub Pages项目子路径，许可证在`dist/licenses/`
 
 ## 自动部署
 
-推送到`main`后，[字体发布工作流](../.github/workflows/release.yml)先构建并验证字体。工作流成功且对应提交仍是`main`最新提交时，[Pages工作流](../.github/workflows/pages.yml)从最新Release的`sha1-fonts.tar.xz`中只提取`Sha1/complete/`和`Sha1/OFL.txt`，构建网页、验证网页资产并部署到GitHub Pages。未修改项目版本号时继续使用已发布的完整字体。若最新Release尚无统一压缩包或缺少Terminal，则从源码构建字体
+推送到`main`后，[字体发布工作流](../.github/workflows/release.yml)先构建并验证字体。工作流成功且对应提交仍是`main`最新提交时，[Pages工作流](../.github/workflows/pages.yml)从最新Release的`sha1-fonts.tar.xz`中只提取`sha1-fonts/*.otf`和`sha1-fonts/OFL.txt`，构建网页、验证网页资产并部署到GitHub Pages。未修改项目版本号时继续使用已发布的完整字体。若最新Release尚无统一压缩包、目录结构已变更或缺少当前家族，则从源码构建字体
 
 PR从当前合并结果构建并验证字体，再构建和验证网页，不部署。手动触发Pages工作流时使用最新发布的完整字体，只有`main`分支会部署
 

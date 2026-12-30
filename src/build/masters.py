@@ -56,7 +56,8 @@ def master_font(job: BuildJob, config: FamilyConfig, original: TTFont) -> TTFont
 	fb.setupCharacterMap(cmap)
 	fb.setupCFF2(glyphs)
 	for name in cmap.values():
-		metrics[name] = (metrics[name][0], otRound(glyphs[name].calcBounds(None)[0]))
+		box = glyphs[name].calcBounds(None)
+		metrics[name] = (metrics[name][0], otRound(box[0]) if box else 0)
 	fb.setupHorizontalMetrics(metrics)
 	hhea = cast(Any, original["hhea"])
 	fb.setupHorizontalHeader(

@@ -10,7 +10,6 @@ import fontTools
 import lib as sources
 import noto
 from lib import (
-	COMPLETE,
 	DIST,
 	FONTFORGE_SCRIPT,
 	ROOT,
@@ -63,17 +62,20 @@ def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 
 def build_fonts(reuse_outlines: bool = False) -> None:
 	"""构建所有家族样式并确认来源未改写后发布清单"""
-	for directory in (TEMP, DIST, COMPLETE):
+	for directory in (TEMP, DIST):
 		directory.mkdir(parents=True, exist_ok=True)
 	noto.prepare()
 	before = sources.source_hashes()
 	jobs = prepare_outlines(reuse_outlines)
-	with ProcessPoolExecutor(max_workers=min(4, os.process_cpu_count() or 1)) as pool:
+	styles = list(iter_styles())
+	with ProcessPoolExecutor(
+		max_workers=min(len(styles), os.process_cpu_count() or 1)
+	) as pool:
 		builds = [
 			pool.submit(
 				complete.build_complete, config, style_jobs(jobs, key, italic), italic
 			)
-			for key, config, italic in iter_styles()
+			for key, config, italic in styles
 		]
 		outputs = [build.result() for build in builds]
 	sources.write_license()

@@ -30,7 +30,7 @@ STAMP = SOURCES / "inputs.json"
 
 
 def inputs():
-	return tomllib.loads(LOCK.read_text())
+	return tomllib.loads(LOCK.read_text(encoding="utf-8"))
 
 
 def download(url: str, sha256: str) -> Path:
@@ -112,7 +112,9 @@ def prepare_latin(lock):
 			)
 			if not italic:
 				shutil.copyfile(root / "OFL.txt", SOURCES / f"{name}-OFL.txt")
-		with ThreadPoolExecutor(max_workers=2) as pool:
+		with ThreadPoolExecutor(
+			max_workers=min(len(packages), os.process_cpu_count() or 1)
+		) as pool:
 			list(pool.map(compile_latin, packages))
 
 
@@ -133,20 +135,36 @@ def prepare_cjk(lock):
 			notice = font["name"].getDebugName(0)
 			if not notice:
 				raise ValueError(f"Missing copyright: {path}")
-		license_text = files[f"{family}/LICENSE"].read_text()
-		(SOURCES / f"{name}-OFL.txt").write_text(f"{notice}\n\n{license_text}")
+		license_text = files[f"{family}/LICENSE"].read_text(encoding="utf-8")
+		(SOURCES / f"{name}-OFL.txt").write_text(
+			f"{notice}\n\n{license_text}", encoding="utf-8"
+		)
 
 
 def prepare():
 	"""仅当工具、上游输入或缓存内容变化时重新准备供体"""
 	SOURCES.mkdir(parents=True, exist_ok=True)
+	inputs_config = json.dumps(
+		{
+			"epoch": EPOCH,
+			"styles": [
+				(config["source"], config["cjk"], italic)
+				for _, config, italic in iter_styles(outlines_only=True)
+			],
+		},
+		sort_keys=True,
+	).encode()
 	key = hashlib.sha256(
 		LOCK.read_bytes()
 		+ (ROOT / "uv.lock").read_bytes()
 		+ Path(__file__).read_bytes()
+		+ inputs_config
 	).hexdigest()
 	try:
-		if json.loads(STAMP.read_text()) == {"key": key, "files": source_hashes()}:
+		if json.loads(STAMP.read_text(encoding="utf-8")) == {
+			"key": key,
+			"files": source_hashes(),
+		}:
 			return
 	except FileNotFoundError, json.JSONDecodeError:
 		pass
@@ -154,5 +172,6 @@ def prepare():
 	prepare_cjk(lock["cjk"])
 	prepare_latin(lock["latin"])
 	STAMP.write_text(
-		json.dumps({"key": key, "files": source_hashes()}, indent=2) + "\n"
+		json.dumps({"key": key, "files": source_hashes()}, indent=2) + "\n",
+		encoding="utf-8",
 	)

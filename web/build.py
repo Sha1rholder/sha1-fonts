@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
@@ -22,6 +23,7 @@ OUTPUT = ROOT / "dist"
 sys.path.insert(0, str(ROOT / "src"))
 import noto
 from lib import (
+	DIST,
 	EPOCH,
 	FAMILIES,
 	TEMP_ROOT,
@@ -86,11 +88,11 @@ def best_cmap(font: TTFont) -> dict[int, str]:
 	return cmap
 
 
-def encode_subset(path, points):
+def encode_subset(source_bytes: bytes, path: Path, points):
 	options = subset.Options(name_languages=["*"])
 	options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14, 16, 17, 25]
 	options.name_legacy = True
-	with TTFont(path, recalcTimestamp=False) as font:
+	with TTFont(io.BytesIO(source_bytes), recalcTimestamp=False) as font:
 		expected_axes = {
 			axis.axisTag: (axis.minValue, axis.maxValue) for axis in font["fvar"].axes
 		}
@@ -113,11 +115,24 @@ def encode_subset(path, points):
 		return buffer.getvalue()
 
 
+def write_cached(path: Path, payload: bytes) -> None:
+	"""原子写入缓存，避免中途失败留下残缺的WOFF2文件"""
+	with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+		tmp_path = Path(tmp.name)
+		tmp.write(payload)
+	try:
+		tmp_path.replace(path)
+	except BaseException:
+		tmp_path.unlink(missing_ok=True)
+		raise
+
+
 def build_source(task):
 	key, path, seed, allow_local = task
 	path = Path(path)
-	source_hash = hashlib.sha256(path.read_bytes()).hexdigest()
-	with TTFont(path) as font:
+	raw_bytes = path.read_bytes()
+	source_hash = hashlib.sha256(raw_bytes).hexdigest()
+	with TTFont(io.BytesIO(raw_bytes)) as font:
 		points = set(best_cmap(font))
 		axes = {
 			axis.axisTag: [axis.minValue, axis.maxValue] for axis in font["fvar"].axes
@@ -137,7 +152,7 @@ def build_source(task):
 		).hexdigest()
 		cached = CACHE / f"{cache_key}.woff2"
 		if not cached.exists():
-			cached.write_bytes(encode_subset(path, chunk))
+			write_cached(cached, encode_subset(raw_bytes, path, chunk))
 		data = cached.read_bytes()
 		filename = f"fonts/{key}-{hashlib.sha256(data).hexdigest()[:12]}.woff2"
 		shutil.copyfile(cached, OUTPUT / filename)
@@ -203,11 +218,11 @@ def coverage_guard(points, width):
 
 
 def main():
-	if not (ROOT / "Sha1" / "OFL.txt").is_file():
-		raise SystemExit("Missing Sha1/OFL.txt; rebuild the fonts first")
+	if not (DIST / "OFL.txt").is_file():
+		raise SystemExit("Missing sha1-fonts/OFL.txt; rebuild the fonts first")
 	noto.prepare()
 	parser = SampleText()
-	parser.feed((WEB / "index.html").read_text())
+	parser.feed((WEB / "index.html").read_text(encoding="utf-8"))
 	OUTPUT.mkdir(exist_ok=True)
 	(OUTPUT / "fonts").mkdir(exist_ok=True)
 	(OUTPUT / "licenses").mkdir(exist_ok=True)
@@ -238,7 +253,9 @@ def main():
 			if italic:
 				family.update({"completeItalic": derived, "latinItalic": source})
 		families[key] = family
-	with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+	with ProcessPoolExecutor(
+		max_workers=min(len(tasks), os.process_cpu_count() or 1)
+	) as pool:
 		fonts = dict(pool.map(build_source, tasks.values()))
 	all_points = {
 		point
@@ -255,11 +272,12 @@ def main():
 		"guard": {"file": guard_file, "bytes": len(guard)},
 	}
 	(OUTPUT / "fonts.json").write_text(
-		json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n"
+		json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n",
+		encoding="utf-8",
 	)
 	for filename in ("index.html", "style.css", "app.js"):
 		shutil.copyfile(WEB / filename, OUTPUT / filename)
-	shutil.copyfile(ROOT / "Sha1" / "OFL.txt", OUTPUT / "licenses" / "Sha1-OFL.txt")
+	shutil.copyfile(DIST / "OFL.txt", OUTPUT / "licenses" / "Sha1-OFL.txt")
 	for license_file in license_paths():
 		shutil.copyfile(license_file, OUTPUT / "licenses" / license_file.name)
 	used = {chunk["file"] for font in fonts.values() for chunk in font["chunks"]}

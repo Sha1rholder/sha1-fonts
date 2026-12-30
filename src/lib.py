@@ -152,11 +152,10 @@ def style_name(weight: int, width: float, italic: bool = False) -> str:
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DIST = ROOT / "Sha1"
+DIST = ROOT / "sha1-fonts"
 TEMP_ROOT = DIST / "temp"
 SOURCES = TEMP_ROOT / "noto"
 TEMP = TEMP_ROOT / "build"
-COMPLETE = DIST / "complete"
 FONTFORGE_SCRIPT = ROOT / "src" / "main.py"
 
 
@@ -177,7 +176,7 @@ def complete_font_path(config: FamilyConfig, italic: bool = False) -> Path:
 	"""返回样式对应的完整字体发布文件路径"""
 	style = "-Italic" if italic else ""
 	return (
-		COMPLETE
+		DIST
 		/ f"{config['complete'].replace(' ', '')}{style}-VariableFont_wdth,wght.otf"
 	)
 

@@ -27,9 +27,7 @@
 
 # Install
 
-桌面字体使用OpenType可变字体格式（OTF，CFF2轮廓），需要支持CFF2的应用。升级时请先移除同名旧字体，避免系统加载旧版本
-
-从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)下载并解压`sha1-fonts.tar.xz`。安装`Sha1/complete/`中所需的OTF即可，无需另装Noto。Sans和Serif各有直立与斜体，IDE和Terminal各有直立字体
+从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)下载并解压`sha1-fonts.tar.xz`，安装`sha1-fonts/`中的OTF
 
 ## NixOS
 
@@ -51,22 +49,6 @@
   };
 }
 ```
-
-在`configuration.nix`中启用后，Nix会安装`complete/`中的全部预编译OTF，包括Sha1 Sans、Sha1 IDE、Sha1 Terminal和Sha1 Serif，无需本地编译字体
-
-```nix
-fonts.sha1.enable = true;
-```
-
-如需将Sha1 Sans、Sha1 IDE和Sha1 Serif分别设为系统默认的无衬线、等宽和衬线字体，再添加`fonts.sha1.setDefault = true;`
-
-在`/etc/nixos`下运行以下命令应用配置。以后升级字体时，先运行`nix flake update sha1-fonts`再重新应用配置
-
-```sh
-sudo nixos-rebuild switch --flake .#my-host
-```
-
-如需固定版本，将URL中的`latest/download`替换为`download/v版本号`，选择提供`sha1-fonts.tar.xz`的Release
 
 # 字形变化
 
@@ -154,4 +136,4 @@ sudo nixos-rebuild switch --flake .#my-host
 
 # 许可证与来源
 
-Sha1系列字体基于[Noto拉丁字体](https://github.com/notofonts/latin-greek-cyrillic)和[Noto简体中文字体](https://github.com/notofonts/noto-cjk)，以SIL OFL 1.1发布。压缩包内附许可证`Sha1/OFL.txt`
+Sha1系列字体基于[Noto拉丁字体](https://github.com/notofonts/latin-greek-cyrillic)和[Noto简体中文字体](https://github.com/notofonts/noto-cjk)，以SIL OFL 1.1发布。压缩包内附许可证`sha1-fonts/OFL.txt`

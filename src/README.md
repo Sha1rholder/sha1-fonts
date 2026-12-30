@@ -12,7 +12,7 @@ uv run --locked python src/main.py build
 uv run --locked python -m unittest discover -s src/tests -t src
 ```
 
-`build`在`Sha1/complete/`中生成4个家族的6个完整可变OTF，自动验证字形、步进和插值。最后一条命令运行回归测试
+`build`在`sha1-fonts/`中生成4个家族的6个完整可变OTF，自动验证字形、步进和插值。最后一条命令运行回归测试
 
 - `nix develop`进入与字体和网页CI相同的开发环境。[flake.nix](../flake.nix)提供Python 3.15、uv、curl、FontForge、HarfBuzz、Git、GitHub CLI、jq和xz，版本由[flake.lock](../flake.lock)锁定
 - 已安装uv、curl和支持Python脚本的FontForge时，可跳过`nix develop`。若`PATH`中有`hb-shape`，验证时会调用HarfBuzz。CI启用这项检查
@@ -33,13 +33,13 @@ uv run --locked python src/main.py build --reuse-outlines
 uv run --locked python src/main.py verify
 ```
 
-`prepare`可单独预取和编译供体，正常构建自动执行。下载缓存按摘要存入`Sha1/temp/downloads/`。7个可变OTF和5份许可证位于`Sha1/temp/noto/`，重复构建会校验缓存。已准备好Python环境和缓存时可离线重建。更新Noto时，在锁文件中同时更换提交ID和相应文件摘要，再完整构建并运行两套测试。下载内容与摘要不符时构建停止
+`prepare`可单独预取和编译供体，正常构建自动执行。下载缓存按摘要存入`sha1-fonts/temp/downloads/`。7个可变OTF和5份许可证位于`sha1-fonts/temp/noto/`，重复构建会校验缓存。已准备好Python环境和缓存时可离线重建。更新Noto时，在锁文件中同时更换提交ID和相应文件摘要，再完整构建并运行两套测试。下载内容与摘要不符时构建停止
 
 `--reuse-outlines`仅供已有完整缓存时使用，`verify`只核对现有构建。任务包含供体摘要和轮廓设计版本`outline_design_version`，来源、字符集、构造斜体列表、版本或标点参数变化时，复用构建和单独验证都会拒绝旧缓存，需运行一次完整构建
 
-静态CFF供体、轮廓JSON、任务和FontForge日志位于`Sha1/temp/build/`。字体仅发布到`Sha1/complete/`。`Sha1/manifest.json`记录上游版本、来源摘要和字体清单，`Sha1/verification.json`记录验证结果，`Sha1/OFL.txt`汇总版权和许可证
+静态CFF供体、轮廓JSON、任务和FontForge日志位于`sha1-fonts/temp/build/`。字体直接输出到`sha1-fonts/`。`sha1-fonts/manifest.json`记录上游版本、来源摘要和字体清单，`sha1-fonts/verification.json`记录验证结果，`sha1-fonts/OFL.txt`汇总版权和许可证
 
-运行`bash .github/scripts/package.sh`生成`Sha1/temp/release/sha1-fonts.tar.xz`。GNU tar按固定顺序和元数据归档，xz用64MiB字典单块压缩，将共用Noto Sans SC轮廓的IDE、Sans和Terminal相邻存放。解压后各OTF与构建产物逐字节一致
+运行`bash .github/scripts/package.sh`生成`sha1-fonts/temp/release/sha1-fonts.tar.xz`。GNU tar按固定顺序和元数据归档，xz用64MiB字典单块压缩，将共用Noto Sans SC轮廓的IDE、Sans和Terminal相邻存放。解压后各OTF与构建产物逐字节一致
 
 ## 发布
 
@@ -47,7 +47,7 @@ uv run --locked python src/main.py verify
 
 在仓库根目录运行`uv version 0.2.0`指定新版本，将[pyproject.toml](../pyproject.toml)和`uv.lock`一起提交。版本号由`[project].version`决定，填写时不带`v`
 
-推送到`main`时，CI比较整次推送前后的版本号。只有版本号改变且构建、验证和测试通过，才会发布对应的Release，例如`v0.2.0`。CI只上传`sha1-fonts.tar.xz`，将SHA-256写入发布说明。包内保留`complete/`、许可证、构建清单和验证报告，包内的[flake.nix](../nix/flake.nix)仅提供`nixosModules.default`，使用用户系统的nixpkgs安装预编译字体。发布前运行`nix build --no-link -f .github/scripts/test-release.nix`，从实际压缩包检查整套字体的安装内容、许可证和三类默认字体设置
+推送到`main`时，CI比较整次推送前后的版本号。只有版本号改变且构建、验证和测试通过，才会发布对应的Release，例如`v0.2.0`。CI只上传`sha1-fonts.tar.xz`，将SHA-256写入发布说明。包内`sha1-fonts/`直接包含全部OTF字体、许可证、构建清单和验证报告，包内的[flake.nix](../nix/flake.nix)仅提供`nixosModules.default`，使用用户系统的nixpkgs安装预编译字体。发布前运行`nix build --no-link -f .github/scripts/test-release.nix`，从实际压缩包检查整套字体的安装内容、许可证和三类默认字体设置
 
 手动启动工作流只构建和测试。发布失败时可重跑原推送的工作流，已发布的版本不会被覆盖
 
@@ -153,12 +153,12 @@ flowchart TD
     json --> masters[build.masters]
     masters --> family[build.family / build.variations]
     family --> complete[build.complete]
-    complete --> fonts[Sha1/complete/*.otf]
+    complete --> fonts[sha1-fonts/*.otf]
     cli --> verify[verification.runner]
-    verify --> report[Sha1/verification.json]
+    verify --> report[sha1-fonts/verification.json]
 ```
 
-`Sha1/temp/build/jobs.json`通过`BuildJob`字典连接普通Python进程与FontForge进程。每个输出JSON条目包含`width`和由`[x, y, on_curve]`组成的轮廓
+`sha1-fonts/temp/build/jobs.json`通过`BuildJob`字典连接普通Python进程与FontForge进程。每个输出JSON条目包含`width`和由`[x, y, on_curve]`组成的轮廓
 
 FontForge导出三次曲线节点。fontTools将轮廓翻转为PostScript绕向，按统一点序写入Type 2指令，检查母版操作符兼容性。CFF2的`blend`和HVAR共享插值网格，`fvar`和`STAT`记录可变轴与命名样式。命名位置与各自母版一致，中间位置采用相邻网格的双线性插值
 
@@ -201,7 +201,7 @@ FontForge导出三次曲线节点。fontTools将轮廓翻转为PostScript绕向�
 - 全部208个命名位置和138个中间位置均检查`*`与`-`的中心高度差，整数坐标取整允许相差半个字体单位。合入完整字体时，将这两个字形的可变轴支撑点转换到目标字体的`avar`坐标，并在全部命名位置对照母版检查轮廓与步进
 - 全部208个命名位置和138个中间位置的`…`均核验汉字步进、三个圆点的原生轮廓、三等分布局与`>`垂直对齐
 
-首次克隆或修改字形代码后，请先构建再运行回归测试。测试会读取Noto来源、`Sha1/`中的发布字体和验证报告，以及`Sha1/temp/build/`中的任务和轮廓缓存。验证报告生成于`Sha1/verification.json`
+首次克隆或修改字形代码后，请先构建再运行回归测试。测试会读取Noto来源、`sha1-fonts/`中的发布字体和验证报告，以及`sha1-fonts/temp/build/`中的任务和轮廓缓存。验证报告生成于`sha1-fonts/verification.json`
 
 在仓库根目录检查代码
 

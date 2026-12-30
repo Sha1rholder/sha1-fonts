@@ -35,7 +35,7 @@
 			const weight = key === "serif" ? "200 900" : "100 900";
 			for (const style of key === "sans" || key === "serif" ? ["normal", "italic"] : ["normal"]) {
 				const suffix = style === "italic" ? "-Italic" : "";
-				const url = "../../Sha1/complete/Sha1" + stem + suffix + "-VariableFont_wdth,wght.otf";
+				const url = "../../sha1-fonts/Sha1" + stem + suffix + "-VariableFont_wdth,wght.otf";
 				document.fonts.add(new FontFace(key + "Complete", 'url("' + url + '")', {weight, style, stretch: "62.5% 100%"}));
 			}
 		}

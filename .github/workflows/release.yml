@@ -33,6 +33,12 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      - name: Lint and type-check Python
+        run: |
+          uv run --frozen ty check src web
+          uv run --frozen ruff check src web
+          uv run --frozen ruff format --check src web
+
       - name: Build and verify fonts
         run: uv run --frozen python src/main.py build
 

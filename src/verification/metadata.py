@@ -54,8 +54,8 @@ def check_manifest(manifest):
 	)
 
 
-def check_font(font, key, config, italic, family_jobs, postscript_names):
-	"""核验一个家族样式的元数据并记录全局唯一名称"""
+def check_font(font, key, config, italic, family_jobs) -> str:
+	"""核验一个家族样式的元数据并返回PostScript名称"""
 	label = f"{key} {'Italic' if italic else 'Roman'}"
 	require(
 		[
@@ -137,9 +137,24 @@ def check_font(font, key, config, italic, family_jobs, postscript_names):
 		len(style_values) == 1 and style_values[0].Value == int(italic),
 		f"STAT italic value: {label}",
 	)
+	has_italic = bool(config["italic_codepoints"])
+	expected_link = 1 if (not italic and has_italic) else None
+	require(
+		getattr(style_values[0], "LinkedValue", None) == expected_link,
+		f"STAT italic link: {label}",
+	)
+	regular_values = [
+		value
+		for value in stat.AxisValueArray.AxisValue
+		if value.AxisIndex == 0 and value.Value == 400
+	]
+	require(
+		len(regular_values) == 1
+		and getattr(regular_values[0], "LinkedValue", None) == 700,
+		f"STAT weight link: {label}",
+	)
 	name = font["name"].getDebugName(6)
-	require(name not in postscript_names, f"Duplicate PostScript name: {name}")
-	postscript_names.add(name)
+	require(bool(name), f"Missing PostScript name: {label}")
 	for instance in font["fvar"].instances:
 		expected_name = style_name(
 			instance.coordinates["wght"], instance.coordinates["wdth"], italic
@@ -148,3 +163,4 @@ def check_font(font, key, config, italic, family_jobs, postscript_names):
 			font["name"].getDebugName(instance.subfamilyNameID) == expected_name,
 			f"Named instance style: {label}",
 		)
+	return name

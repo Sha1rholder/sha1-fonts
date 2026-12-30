@@ -57,7 +57,10 @@
 				document.fonts.add(face);
 				return face;
 			}));
-		})();
+		})().catch((error) => {
+			guardsPromise = undefined;
+			throw error;
+		});
 		return guardsPromise;
 	}
 
@@ -312,6 +315,7 @@
 		} catch {
 			notice("字体清单加载失败");
 			const retry = document.createElement("button");
+			retry.type = "button";
 			retry.className = "text-button";
 			retry.textContent = "重试";
 			retry.addEventListener("click", () => { globalStatus.hidden = true; start(); });

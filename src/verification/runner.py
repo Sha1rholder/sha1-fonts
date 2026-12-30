@@ -3,8 +3,10 @@
 import hashlib
 import json
 import logging
+import os
 import shutil
 import subprocess
+from concurrent.futures import ProcessPoolExecutor
 
 from fontTools.ttLib import TTFont
 
@@ -32,17 +34,29 @@ def main() -> None:
 	metadata.check_manifest(manifest)
 	jobs = json.loads((TEMP / "jobs.json").read_text(encoding="ascii"))
 	validate_jobs(jobs)
-	postscript_names = set()
-	reports = [
-		verify_family(
-			key,
-			config,
-			style_jobs(jobs, key, italic),
-			italic,
-			postscript_names,
-		)
-		for key, config, italic in iter_styles()
-	]
+	styles_list = list(iter_styles())
+	postscript_names: set[str] = set()
+	with ProcessPoolExecutor(
+		max_workers=min(len(styles_list), os.process_cpu_count() or 1)
+	) as pool:
+		tasks = [
+			pool.submit(
+				verify_family,
+				key,
+				config,
+				style_jobs(jobs, key, italic),
+				italic,
+			)
+			for key, config, italic in styles_list
+		]
+		reports = []
+		for task in tasks:
+			report, ps_name = task.result()
+			require(
+				ps_name not in postscript_names, f"Duplicate PostScript name: {ps_name}"
+			)
+			postscript_names.add(ps_name)
+			reports.append(report)
 	latin_reports = styles.check_latin_styles()
 	(DIST / "verification.json").write_text(
 		json.dumps(
@@ -65,7 +79,6 @@ def verify_family(
 	config: FamilyConfig,
 	family_jobs: list[BuildJob],
 	italic: bool,
-	postscript_names: set[str],
 ):
 	"""验证一个家族样式的元数据、全部实例和整形结果"""
 	path = complete_font_path(config, italic)
@@ -73,7 +86,7 @@ def verify_family(
 		TTFont(path, checkChecksums=2, recalcTimestamp=False) as font,
 		TTFont(variable_path(config["source"], italic)) as original,
 	):
-		metadata.check_font(font, key, config, italic, family_jobs, postscript_names)
+		ps_name = metadata.check_font(font, key, config, italic, family_jobs)
 		complete.check_sources(font, original, config, italic)
 		glyph_count = len(font.getGlyphOrder())
 		codepoint_count = len(font.getBestCmap() or {})
@@ -105,7 +118,7 @@ def verify_family(
 		f"Verified {config['complete']} {'Italic' if italic else 'Roman'}: {len(family_jobs)} named + {intermediate_count} intermediate instances",
 		flush=True,
 	)
-	return report
+	return report, ps_name
 
 
 def check_shaping(path, key, config, italic):

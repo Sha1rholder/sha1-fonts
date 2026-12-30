@@ -2,6 +2,7 @@
 
 from typing import Any, cast
 
+from fontTools.cffLib.specializer import specializeProgram
 from fontTools.misc.psCharStrings import T2CharString
 from fontTools.misc.roundTools import otRound
 from fontTools.pens.t2CharStringPen import T2CharStringPen
@@ -166,6 +167,7 @@ class Merger:
 				glyphs,
 				vs,
 				private,
+				get_num_regions=self.top.VarStore.getNumRegions,
 				advance=advance,
 				model=model,
 				stretch=cp is not None and 0x2500 <= cp <= 0x259F,
@@ -201,7 +203,11 @@ class Merger:
 			deltas = (0, 0) if fixed else (light - regular, black - regular)
 			index = widths.setdefault(deltas, len(widths))
 			program, bearing = variable_program(
-				glyphs, vs, self.top.FDArray[0].Private, advance=advance
+				glyphs,
+				vs,
+				self.top.FDArray[0].Private,
+				get_num_regions=self.top.VarStore.getNumRegions,
+				advance=advance,
 			)
 			self.put(
 				cp,
@@ -230,7 +236,16 @@ class Merger:
 				)
 
 
-def variable_program(glyphs, vs, private, *, advance=None, model=None, stretch=False):
+def variable_program(
+	glyphs,
+	vs,
+	private,
+	*,
+	get_num_regions=None,
+	advance=None,
+	model=None,
+	stretch=False,
+):
 	"""先对绝对坐标取整再计算Type 2相对差分，避免复杂汉字累积误差"""
 	programs = []
 	for glyph in glyphs:
@@ -261,6 +276,8 @@ def variable_program(glyphs, vs, private, *, advance=None, model=None, stretch=F
 				deltas.extend([values[1] - regular, values[2] - regular])
 			else:
 				deltas.extend(model.getDeltas(values, round=otRound)[1:])
+	if get_num_regions is not None:
+		result = specializeProgram(result, getNumRegions=get_num_regions)
 	box = T2CharString(program=programs[0], private=private).calcBounds(None)
 	return result, otRound(box[0]) if box else 0
 

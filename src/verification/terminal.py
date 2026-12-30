@@ -5,7 +5,15 @@ from unicodedata import name as unicode_name
 
 from fontTools.ttLib import TTFont
 
-from lib import FAMILIES, PUNCTUATION, WIDTHS, complete_font_path, family_weights
+from build.terminal import CELL
+from lib import (
+	FAMILIES,
+	PUNCTUATION,
+	PUNCTUATION_RIGHT_SHIFT,
+	WIDTHS,
+	complete_font_path,
+	family_weights,
+)
 
 from .geometry import best_cmap, contour_bounds, contour_glyph, outline, require
 
@@ -17,12 +25,12 @@ def check_metrics(font):
 		font["post"].isFixedPitch == 1
 		and os2.panose.bFamilyType == 2
 		and os2.panose.bProportion == 9
-		and os2.xAvgCharWidth == 600,
+		and os2.xAvgCharWidth == CELL,
 		"Terminal fixed-pitch metadata",
 	)
 	metrics = font["hmtx"].metrics
 	for name in font.getGlyphOrder():
-		require(metrics[name][0] in (0, 600, 1200), f"Terminal advance: {name}")
+		require(metrics[name][0] in (0, CELL, 2 * CELL), f"Terminal advance: {name}")
 	require(
 		all(
 			not any(row)
@@ -33,12 +41,12 @@ def check_metrics(font):
 	)
 	cmap = best_cmap(font)
 	for cp in FAMILIES["terminal"]["codepoints"]:
-		expected = 1200 if chr(cp) in "—…、。，：；！？" else 600
+		expected = 2 * CELL if chr(cp) in "—…、。，：；！？" else CELL
 		require(metrics[cmap[cp]][0] == expected, f"Terminal symbol advance: {cp:04X}")
 	for width, chars in (
 		(0, "\u0301\u200b\u200d"),
-		(600, " Aaz9─│→ｱﾡ"),
-		(1200, "中文漢字あアＡ　★⸻"),
+		(CELL, " Aaz9─│→ｱﾡ"),
+		(2 * CELL, "中文漢字あアＡ　★⸻"),
 	):
 		for char in chars:
 			require(metrics[cmap[ord(char)]][0] == width, f"Terminal cell: {char}")
@@ -46,7 +54,7 @@ def check_metrics(font):
 		if unicode_name(chr(cp), "").startswith(
 			("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-")
 		):
-			require(metrics[name][0] == 1200, f"Terminal Han advance: {cp:04X}")
+			require(metrics[name][0] == 2 * CELL, f"Terminal Han advance: {cp:04X}")
 
 
 def check_grid(font, jobs):
@@ -77,10 +85,15 @@ def check_grid(font, jobs):
 				)
 				shift = (font["hmtx"][name][0] - source[original].width) / 2
 				if cp in PUNCTUATION:
-					shift = 0 if cp in (0xFF08, 0xFF09) else 50
+					shift = (
+						0
+						if cp in (0xFF08, 0xFF09)
+						else PUNCTUATION_RIGHT_SHIFT["terminal"]
+						- PUNCTUATION_RIGHT_SHIFT["mono"]
+					)
 				if cp == 0x2026:
 					for center, dot, original_dot in zip(
-						(200, 600, 1000),
+						(CELL / 3, CELL, 5 * CELL / 3),
 						ordered_dots(actual),
 						ordered_dots(expected),
 						strict=True,

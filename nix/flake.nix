@@ -17,8 +17,9 @@
               meta.license = lib.licenses.ofl;
             }
             ''
-              install -Dm644 ${./complete}/*.otf -t "$out/share/fonts/opentype"
-              install -Dm644 ${./OFL.txt} "$out/share/doc/sha1-fonts/OFL.txt"
+              mkdir -p "$out/share/fonts/opentype" "$out/share/doc/sha1-fonts"
+              ln -s ${./.}/*.otf "$out/share/fonts/opentype/"
+              ln -s ${./OFL.txt} "$out/share/doc/sha1-fonts/OFL.txt"
             '';
       in
       {
@@ -30,9 +31,9 @@
         config = lib.mkIf cfg.enable {
           fonts.packages = [ package ];
           fonts.fontconfig.defaultFonts = lib.mkIf cfg.setDefault {
-            sansSerif = [ "Sha1 Sans" ];
-            monospace = [ "Sha1 Terminal" ];
-            serif = [ "Sha1 Serif" ];
+            sansSerif = lib.mkDefault [ "Sha1 Sans" ];
+            monospace = lib.mkDefault [ "Sha1 Terminal" ];
+            serif = lib.mkDefault [ "Sha1 Serif" ];
           };
         };
       };

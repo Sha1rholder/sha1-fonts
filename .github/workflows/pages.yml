@@ -5,13 +5,16 @@ on:
     paths:
       - "web/**"
       - "src/**"
+      - "nix/**"
       - "flake.nix"
       - "flake.lock"
       - "pyproject.toml"
       - "uv.lock"
       - "noto.lock.toml"
       - ".github/actions/setup/**"
+      - ".github/scripts/**"
       - ".github/workflows/pages.yml"
+      - ".github/workflows/release.yml"
   workflow_run:
     workflows:
       - Build and release
@@ -49,9 +52,20 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      - name: Lint and type-check Python
+        if: github.event_name == 'pull_request'
+        run: |
+          uv run --frozen ty check src web
+          uv run --frozen ruff check src web
+          uv run --frozen ruff format --check src web
+
       - name: Build and verify fonts from pull request
         if: github.event_name == 'pull_request'
-        run: uv run --frozen python src/main.py build
+        run: |
+          uv run --frozen python src/main.py build
+          uv run --frozen python -m unittest discover -s src/tests -t src
+          bash .github/scripts/package.sh
+          nix build --no-link -f .github/scripts/test-release.nix
 
       - name: Prepare complete fonts for Pages
         if: github.event_name != 'pull_request'
@@ -59,13 +73,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          tag=$(gh release view --json tagName,assets --jq 'select(any(.assets[]; .name == "sha1-fonts.tar.xz")) | .tagName')
+          tag=$(gh release view --json tagName,assets --jq 'select(any(.assets[]; .name == "sha1-fonts.tar.xz")) | .tagName' || true)
           if [[ -n $tag ]]; then
             gh release download "$tag" --pattern sha1-fonts.tar.xz --output - |
-              tar -xJf - Sha1/complete Sha1/OFL.txt
+              tar -xJf - --wildcards 'sha1-fonts/*.otf' sha1-fonts/OFL.txt || true
           fi
-          # 旧版压缩包缺少Terminal时，从当前源码构建全部字体
-          if [[ ! -f Sha1/complete/Sha1Terminal-VariableFont_wdth,wght.otf ]]; then
+          # 尚无发布或旧版压缩包缺少当前家族时，从源码构建全部字体
+          if ! uv run --frozen python -c 'import sys; sys.path.insert(0, "src"); from lib import complete_font_path, iter_styles; sys.exit(0 if all(complete_font_path(c, i).is_file() for _, c, i in iter_styles()) else 1)'; then
             uv run --frozen python src/main.py build
           fi
 
