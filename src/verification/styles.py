@@ -74,64 +74,70 @@ def check_italic_coverage(instance, reference, job):
 	)
 
 
-def check_latin_styles():
-	"""逐字验证拉丁字符的字体内样式和粗体轮廓，保留来源固定线宽的下划线"""
+def check_family_latin_styles(key, config, italic):
+	"""逐字验证单个样式的拉丁字体内样式和粗体轮廓，保留来源固定线宽的下划线"""
 	codepoints = (*range(0x21, 0x7F), *QUOTES)
-	reports = []
-	for key, config in FAMILIES.items():
-		for italic in italic_styles(key):
-			font = sources.subset_font(complete_font_path(config, italic), codepoints)
-			instances = {
-				weight: instantiateVariableFont(
-					font, {"wght": weight, "wdth": 100}, inplace=False
-				)
+	font = sources.subset_font(complete_font_path(config, italic), codepoints)
+	instances = {
+		weight: instantiateVariableFont(
+			font, {"wght": weight, "wdth": 100}, inplace=False
+		)
+		for weight in (400, 700)
+	}
+	try:
+		os2 = cast(Any, font["OS/2"])
+		require(
+			bool(os2.fsSelection & 1) == italic,
+			f"Missing font style: {key} {italic}",
+		)
+		require(
+			all(
+				instances[weight]["OS/2"].usWeightClass == weight
 				for weight in (400, 700)
-			}
-			for cp in codepoints:
-				require(cp in best_cmap(font), f"Missing Latin glyph: {key} {cp:04X}")
-				os2 = cast(Any, font["OS/2"])
-				require(
-					bool(os2.fsSelection & 1) == italic,
-					f"Missing font style: {key} {italic} {cp:04X}",
-				)
-				areas = []
-				for weight in (400, 700):
-					instance = instances[weight]
-					glyph_set = instance.getGlyphSet()
-					pen = AreaPen(glyph_set)
-					glyph_set[best_cmap(instance)[cp]].draw(pen)
-					areas.append(abs(pen.value))
-				name = best_cmap(font)[cp]
-				require(
-					all(
-						instances[weight]["OS/2"].usWeightClass == weight
-						for weight in (400, 700)
-					),
-					f"Wrong native weight: {key} {italic} {cp:04X}",
-				)
-				# 原始Serif下划线跨字重共用轮廓，保留该来源设计
-				if cp != 0x5F:
-					outlines = [
-						outline(instances[weight], name).coordinates
-						for weight in (400, 700)
-					]
-					require(
-						outlines[0] != outlines[1],
-						f"Identical regular and bold outlines: {key} {italic} {cp:04X}",
-					)
-					require(
-						areas[1] > areas[0] * 1.01,
-						f"Missing bold outline: {key} {italic} {cp:04X} {areas}",
-					)
-			for resource in (*instances.values(), font):
-				resource.close()
-			reports.append(
-				{
-					"family": config["complete"],
-					"style": "italic" if italic else "normal",
-					"glyphs": len(codepoints),
-				}
+			),
+			f"Wrong native weight: {key} {italic}",
+		)
+		cmap = best_cmap(font)
+		glyph_sets = {weight: instances[weight].getGlyphSet() for weight in (400, 700)}
+		for cp in codepoints:
+			require(cp in cmap, f"Missing Latin glyph: {key} {cp:04X}")
+			name = cmap[cp]
+			# 原始Serif下划线跨字重共用轮廓，保留该来源设计
+			if cp == 0x5F:
+				continue
+			areas = []
+			for weight in (400, 700):
+				pen = AreaPen(glyph_sets[weight])
+				glyph_sets[weight][name].draw(pen)
+				areas.append(abs(pen.value))
+			outlines = [
+				outline(instances[weight], name).coordinates for weight in (400, 700)
+			]
+			require(
+				outlines[0] != outlines[1],
+				f"Identical regular and bold outlines: {key} {italic} {cp:04X}",
 			)
+			require(
+				areas[1] > areas[0] * 1.01,
+				f"Missing bold outline: {key} {italic} {cp:04X} {areas}",
+			)
+	finally:
+		for resource in (*instances.values(), font):
+			resource.close()
+	return {
+		"family": config["complete"],
+		"style": "italic" if italic else "normal",
+		"glyphs": len(codepoints),
+	}
+
+
+def check_latin_styles():
+	"""逐字验证全部家族拉丁字符的字体内样式和粗体轮廓"""
+	reports = [
+		check_family_latin_styles(key, config, italic)
+		for key, config in FAMILIES.items()
+		for italic in italic_styles(key)
+	]
 	print(
 		f"Verified Latin styles and bold outlines for 98 Latin glyphs in all {len(reports)} faces",
 		flush=True,

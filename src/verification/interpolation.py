@@ -4,6 +4,7 @@ from itertools import pairwise
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.ttLib import TTFont
 
 from build import masters as master_builder
 from lib import WEIGHTS, WIDTHS, BuildJob, FamilyConfig, subset_font, variable_path
@@ -42,15 +43,23 @@ def sample(font, location, *, rounded=False, codepoints=None):
 
 
 def check_intermediate(
-	font, config: FamilyConfig, jobs: list[BuildJob], original
+	font,
+	config: FamilyConfig,
+	jobs: list[BuildJob],
+	original,
+	masters: dict[tuple[int, float], TTFont] | None = None,
 ) -> int:
 	"""核对每个网格中心等于四个角母版的双线性平均"""
 	weights = [weight for weight in WEIGHTS if weight >= config["minimum"]]
 	widths = list(WIDTHS)
-	masters = {
-		(job["weight"], job["width"]): master_builder.master_font(job, config, original)
-		for job in jobs
-	}
+	owned_masters = masters is None
+	if masters is None:
+		masters = {
+			(job["weight"], job["width"]): master_builder.master_font(
+				job, config, original
+			)
+			for job in jobs
+		}
 	source = subset_font(
 		variable_path(config["source"], jobs[0]["italic"]),
 		(0x31, 0x3E, 0x4F, 0x7C, 0x2014, 0x2026),
@@ -120,8 +129,9 @@ def check_intermediate(
 				latin.check_ellipsis(instance, base, cjk, position)
 			instance.close()
 			count += 1
-	for master in masters.values():
-		master.close()
+	if owned_masters:
+		for master in masters.values():
+			master.close()
 	if em_dash is not source:
 		em_dash.close()
 	source.close()

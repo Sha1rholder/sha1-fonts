@@ -182,7 +182,7 @@ FontForge导出三次曲线节点。fontTools将轮廓翻转为PostScript绕向�
 | [verification/instances.py](verification/instances.py)、[verification/interpolation.py](verification/interpolation.py) | 命名位置和中间位置验证 |
 | [verification/latin.py](verification/latin.py)、[verification/punctuation.py](verification/punctuation.py)、[verification/geometry.py](verification/geometry.py) | 独立几何检查 |
 | [verification/styles.py](verification/styles.py) | 原生斜体、构造斜体和400/700字重表现 |
-| [tests/](tests/) | 轮廓缓存、入口启动、发布编号和字形回归测试 |
+| [tests/](tests/) | 下载和轮廓缓存、入口启动与字形回归测试 |
 
 仅`outlines`依赖FontForge运行时。fontmake负责编译上游源码，fontTools负责子集、变量合成与测量，验证器不导入FontForge字形算法
 
@@ -201,7 +201,7 @@ FontForge导出三次曲线节点。fontTools将轮廓翻转为PostScript绕向�
 - 全部208个命名位置和138个中间位置均检查`*`与`-`的中心高度差，整数坐标取整允许相差半个字体单位。合入完整字体时，将这两个字形的可变轴支撑点转换到目标字体的`avar`坐标，并在全部命名位置对照母版检查轮廓与步进
 - 全部208个命名位置和138个中间位置的`…`均核验汉字步进、三个圆点的原生轮廓、三等分布局与`>`垂直对齐
 
-首次克隆或修改字形代码后，请先构建再运行回归测试。测试会读取Noto来源、`sha1-fonts/`中的发布字体和验证报告，以及`sha1-fonts/temp/build/`中的任务和轮廓缓存。验证报告生成于`sha1-fonts/verification.json`
+首次克隆或修改字形代码后，请先构建再运行回归测试。测试会读取Noto来源、`sha1-fonts/`中的发布字体，以及`sha1-fonts/temp/build/`中的任务和轮廓缓存。验证报告生成于`sha1-fonts/verification.json`
 
 在仓库根目录检查代码
 

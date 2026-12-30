@@ -2,10 +2,13 @@
 
 from typing import Any, cast
 
+from fontTools.ttLib import TTFont
+
 import lib as sources
 import noto
 from lib import (
 	DIST,
+	SOURCES,
 	complete_font_path,
 	iter_styles,
 	style_name,
@@ -52,6 +55,18 @@ def check_manifest(manifest):
 		== expected_styles,
 		"Manifest style coverage",
 	)
+	source_otfs = [
+		SOURCES / name for name in manifest["sources_sha256"] if name.endswith(".otf")
+	]
+	require(len(source_otfs) == 7, f"Unexpected upstream OTF count: {len(source_otfs)}")
+	for path in source_otfs:
+		with TTFont(path) as font:
+			require(
+				font.sfntVersion == "OTTO"
+				and {"CFF2", "HVAR", "fvar"} <= set(font.keys())
+				and not ({"glyf", "gvar", "loca"} & set(font.keys())),
+				f"Unexpected upstream font format: {path.name}",
+			)
 
 
 def check_font(font, key, config, italic, family_jobs) -> str:
@@ -81,7 +96,8 @@ def check_font(font, key, config, italic, family_jobs) -> str:
 		font.sfntVersion == "OTTO"
 		and "CFF2" in font
 		and "HVAR" in font
-		and "STAT" in font,
+		and "STAT" in font
+		and not ({"glyf", "gvar", "loca"} & set(font.keys())),
 		f"Missing variation tables: {key}",
 	)
 	check_release_metadata(font, label)

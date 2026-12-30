@@ -10,6 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from fontTools.ttLib import TTFont
 
+from build import masters
 from build.jobs import validate_jobs
 from lib import (
 	DIST,
@@ -50,14 +51,19 @@ def main() -> None:
 			for key, config, italic in styles_list
 		]
 		reports = []
+		latin_reports = []
 		for task in tasks:
-			report, ps_name = task.result()
+			report, latin_report, ps_name = task.result()
 			require(
 				ps_name not in postscript_names, f"Duplicate PostScript name: {ps_name}"
 			)
 			postscript_names.add(ps_name)
 			reports.append(report)
-	latin_reports = styles.check_latin_styles()
+			latin_reports.append(latin_report)
+	print(
+		f"Verified Latin styles and bold outlines for 98 Latin glyphs in all {len(latin_reports)} faces",
+		flush=True,
+	)
 	(DIST / "verification.json").write_text(
 		json.dumps(
 			{
@@ -93,16 +99,32 @@ def verify_family(
 		if config.get("terminal"):
 			intermediate_count = terminal.check_grid(font, family_jobs)
 		else:
+			family_masters = {
+				(job["weight"], job["width"]): masters.master_font(
+					job, config, original
+				)
+				for job in family_jobs
+			}
 			upright = TTFont(complete_font_path(config)) if italic else None
 			try:
 				for job in family_jobs:
-					instances.check_instance(font, job, config, original, upright)
+					instances.check_instance(
+						font,
+						job,
+						config,
+						original,
+						upright,
+						expected=family_masters[(job["weight"], job["width"])],
+					)
+				intermediate_count = interpolation.check_intermediate(
+					font, config, family_jobs, original, masters=family_masters
+				)
 			finally:
 				if upright is not None:
 					upright.close()
-			intermediate_count = interpolation.check_intermediate(
-				font, config, family_jobs, original
-			)
+				for master in family_masters.values():
+					master.close()
+		latin_report = styles.check_family_latin_styles(key, config, italic)
 		check_shaping(path, key, config, italic)
 	report = {
 		"family": config["complete"],
@@ -118,7 +140,7 @@ def verify_family(
 		f"Verified {config['complete']} {'Italic' if italic else 'Roman'}: {len(family_jobs)} named + {intermediate_count} intermediate instances",
 		flush=True,
 	)
-	return report, ps_name
+	return report, latin_report, ps_name
 
 
 def check_shaping(path, key, config, italic):

@@ -15,6 +15,7 @@ def check_instance(
 	config: FamilyConfig,
 	original: TTFont,
 	upright: TTFont | None = None,
+	expected: TTFont | None = None,
 ) -> None:
 	"""比较发布字体与母版并检查独立几何约束"""
 	position = f"{job['family']} {'Italic' if job['italic'] else 'Roman'} {job['weight']} {job['width']}"
@@ -24,7 +25,9 @@ def check_instance(
 		rounded=True,
 		codepoints=job["codepoints"],
 	)
-	expected = masters.master_font(job, config, original)
+	owned_expected = expected is None
+	if expected is None:
+		expected = masters.master_font(job, config, original)
 	base = TTFont(job["base"])
 	cjk = TTFont(job["cjk"])
 	cmap = best_cmap(instance)
@@ -71,6 +74,6 @@ def check_instance(
 			styles.check_italic_coverage(actual_instance, reference, job)
 	if instance is not actual_instance:
 		actual_instance.close()
-	for resource in (instance, expected, base, cjk, quotes):
+	for resource in (instance, expected if owned_expected else None, base, cjk, quotes):
 		if resource is not None:
 			resource.close()
