@@ -4,7 +4,7 @@ import unittest
 
 from fontTools.ttLib import TTFont
 
-from lib import FAMILIES, TEMP, font_path, variable_path
+from lib import FAMILIES, TEMP, complete_font_path, variable_path
 from verification.custom import check_o
 from verification.geometry import best_cmap, outline, replace_outline
 from verification.latin import (
@@ -15,6 +15,7 @@ from verification.latin import (
 	check_zero,
 )
 from verification.punctuation import check_punctuation
+from verification.terminal import check_metrics
 
 CJK_REGULAR = TEMP / "sans/normal/cjk-400.otf"
 
@@ -36,7 +37,7 @@ class GlyphTests(unittest.TestCase):
 
 	def test_wrong_zero_donor(self):
 		with (
-			TTFont(font_path(FAMILIES["mono"])) as mono,
+			TTFont(complete_font_path(FAMILIES["mono"])) as mono,
 			TTFont(variable_path("Noto_Sans")) as sans,
 			self.assertRaisesRegex(AssertionError, "Source .* changed"),
 		):
@@ -44,30 +45,30 @@ class GlyphTests(unittest.TestCase):
 
 	def test_changed_serif_foot(self):
 		with (
-			TTFont(font_path(FAMILIES["serif"])) as patch,
+			TTFont(complete_font_path(FAMILIES["serif"])) as font,
 			TTFont(variable_path("Noto_Serif")) as base,
 		):
-			glyph = outline(patch, best_cmap(patch)[0x31])
+			glyph = outline(font, best_cmap(font)[0x31])
 			points = glyph.coordinates
 			for index, (x, y) in enumerate(points):
 				if y < 100:
 					points[index] = (x + 20, y)
-			replace_outline(patch, best_cmap(patch)[0x31], glyph)
+			replace_outline(font, best_cmap(font)[0x31], glyph)
 			with self.assertRaisesRegex(AssertionError, "Source outline was changed"):
-				check_one(patch, base, "serif", "changed foot")
+				check_one(font, base, "serif", "changed foot")
 
 	def test_shifted_em_dash_dot(self):
 		with (
-			TTFont(font_path(FAMILIES["mono"])) as patch,
+			TTFont(complete_font_path(FAMILIES["mono"])) as font,
 			TTFont(variable_path("Noto_Sans")) as base,
 		):
-			glyph = outline(patch, best_cmap(patch)[0x2014])
+			glyph = outline(font, best_cmap(font)[0x2014])
 			for index in range(glyph.endPtsOfContours[0] + 1, len(glyph.coordinates)):
 				x, y = glyph.coordinates[index]
 				glyph.coordinates[index] = (x + 20, y)
-			replace_outline(patch, best_cmap(patch)[0x2014], glyph)
+			replace_outline(font, best_cmap(font)[0x2014], glyph)
 			with self.assertRaisesRegex(AssertionError, "Em dash dot center"):
-				check_em_dash(patch, base, "shifted dot")
+				check_em_dash(font, base, "shifted dot")
 
 	def test_latin_ellipsis_advance(self):
 		with (
@@ -79,14 +80,27 @@ class GlyphTests(unittest.TestCase):
 
 	def test_oversized_colon(self):
 		with (
-			TTFont(font_path(FAMILIES["sans"])) as patch,
+			TTFont(complete_font_path(FAMILIES["sans"])) as font,
 			TTFont(CJK_REGULAR) as cjk,
 		):
-			glyph = outline(patch, best_cmap(patch)[0xFF1A])
+			glyph = outline(font, best_cmap(font)[0xFF1A])
 			ring = glyph.coordinates[: glyph.endPtsOfContours[0] + 1]
 			center = (min(ring)[0] + max(ring)[0]) / 2
 			for index, (x, y) in enumerate(ring):
 				glyph.coordinates[index] = (center + (x - center) * 1.2, y)
-			replace_outline(patch, best_cmap(patch)[0xFF1A], glyph)
+			replace_outline(font, best_cmap(font)[0xFF1A], glyph)
 			with self.assertRaisesRegex(AssertionError, "Comma-sized punctuation ring"):
-				check_punctuation(patch, cjk, "oversized colon")
+				check_punctuation(font, cjk, "oversized colon", 150)
+
+	def test_terminal_variable_advance(self):
+		with TTFont(complete_font_path(FAMILIES["terminal"])) as font:
+			font["HVAR"].table.VarStore.VarData[0].Item[0][0] = -100
+			with self.assertRaisesRegex(AssertionError, "Terminal variable advance"):
+				check_metrics(font)
+
+	def test_terminal_punctuation_width(self):
+		with TTFont(complete_font_path(FAMILIES["terminal"])) as font:
+			name = best_cmap(font)[0xFF1A]
+			font["hmtx"][name] = (600, font["hmtx"][name][1])
+			with self.assertRaisesRegex(AssertionError, "Terminal symbol advance"):
+				check_metrics(font)

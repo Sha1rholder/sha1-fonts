@@ -7,13 +7,11 @@ import noto
 from lib import (
 	DIST,
 	complete_font_path,
-	font_path,
 	iter_styles,
-	patch_codepoints,
 	style_name,
 )
 
-from .geometry import best_cmap, require
+from .geometry import require
 
 
 def check_release_metadata(font, label: str) -> None:
@@ -38,12 +36,12 @@ def check_manifest(manifest):
 		manifest["sources_sha256"] == sources.source_hashes(), "Source hashes changed"
 	)
 	expected_styles = {
-		(family, "italic" if italic else "normal", str(path.relative_to(DIST)))
-		for _, config, italic in iter_styles()
-		for family, path in (
-			(config["patch"], font_path(config, italic)),
-			(config["complete"], complete_font_path(config, italic)),
+		(
+			config["complete"],
+			"italic" if italic else "normal",
+			str(complete_font_path(config, italic).relative_to(DIST)),
 		)
+		for _, config, italic in iter_styles()
 	}
 	require(
 		len(manifest["fonts"]) == len(expected_styles)
@@ -59,12 +57,6 @@ def check_manifest(manifest):
 def check_font(font, key, config, italic, family_jobs, postscript_names):
 	"""核验一个家族样式的元数据并记录全局唯一名称"""
 	label = f"{key} {'Italic' if italic else 'Roman'}"
-	codepoints = patch_codepoints(config, italic)
-	require(set(best_cmap(font)) == set(codepoints), f"Unexpected cmap: {label}")
-	require(
-		len(font.getGlyphOrder()) == len(codepoints) + 1,
-		f"Unexpected extra glyphs: {label}",
-	)
 	require(
 		[
 			(axis.axisTag, axis.minValue, axis.defaultValue, axis.maxValue)
@@ -110,11 +102,17 @@ def check_font(font, key, config, italic, family_jobs, postscript_names):
 		f"Regular/mac italic flags: {label}",
 	)
 	require(
-		font["name"].getDebugName(2) == ("Italic" if italic else "Regular")
-		and font["name"].getDebugName(16) == config["patch"],
+		font["name"].getDebugName(1) == config["complete"]
+		and font["name"].getDebugName(2) == ("Italic" if italic else "Regular")
+		and font["name"].getDebugName(16) == config["complete"],
 		f"Style linking: {label}",
 	)
 	post = cast(Any, font["post"])
+	if key == "mono":
+		require(
+			not post.isFixedPitch and os2.panose.bProportion != 9,
+			"IDE fixed-pitch flags",
+		)
 	hhea = cast(Any, font["hhea"])
 	require(
 		post.italicAngle == family_jobs[0]["italic_angle"]
@@ -139,10 +137,9 @@ def check_font(font, key, config, italic, family_jobs, postscript_names):
 		len(style_values) == 1 and style_values[0].Value == int(italic),
 		f"STAT italic value: {label}",
 	)
-	for name_id in (6, 25):
-		name = font["name"].getDebugName(name_id)
-		require(name not in postscript_names, f"Duplicate PostScript name: {name}")
-		postscript_names.add(name)
+	name = font["name"].getDebugName(6)
+	require(name not in postscript_names, f"Duplicate PostScript name: {name}")
+	postscript_names.add(name)
 	for instance in font["fvar"].instances:
 		expected_name = style_name(
 			instance.coordinates["wght"], instance.coordinates["wdth"], italic

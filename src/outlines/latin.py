@@ -201,14 +201,14 @@ def flag_one(glyph, angle, family):
 		layer += contour
 	if foot is not None:
 		layer += foot
-	width = int(glyph.width * 0.85 + 0.5) if family == "sans" else glyph.width
+	width = 500 if family == "sans" else glyph.width
 	layer.transform((1, 0, slope, 1, (width - glyph.width) / 2, 0))
 	glyph.foreground = layer
 	glyph.width = width
 
 
 def patch_latin(target, base, cjk, quotes, job: BuildJob, em_dash) -> None:
-	"""按家族选择拉丁补丁供体并执行对应修改"""
+	"""按家族选择拉丁重绘供体并执行对应修改"""
 	for codepoint in (0x2A, 0x2D, 0x2026):
 		glyph = transforms.copy_glyph(target, base, codepoint)
 		transforms.align_middle(glyph, base[0x3E])

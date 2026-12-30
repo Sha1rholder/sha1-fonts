@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 EPOCH = 3856896000
-OUTLINE_DESIGN_VERSION = 14
+OUTLINE_DESIGN_VERSION = 17
 WEIGHTS = {
 	100: "Thin",
 	200: "ExtraLight",
@@ -21,21 +21,21 @@ WEIGHTS = {
 WIDTHS = {62.5: "ExtraCondensed", 75: "Condensed", 87.5: "SemiCondensed", 100: ""}
 PUNCTUATION_TOP_REFERENCE = 0x4E2D  # 以同字重“中”的上界作为满高汉字顶线
 PUNCTUATION_DOT_SHIFT = 16
-PUNCTUATION_RIGHT_SHIFT_FRACTION = 1 / 8
+PUNCTUATION_RIGHT_SHIFT = {"sans": 150, "mono": 150, "terminal": 200, "serif": 150}
 QUOTES = (0x2018, 0x2019, 0x201C, 0x201D)
 PUNCTUATION = (0x3001, 0x3002, 0xFF01, 0xFF08, 0xFF09, 0xFF0C, 0xFF1A, 0xFF1B, 0xFF1F)
 
 
 class FamilyConfig(TypedDict):
-	"""声明家族的来源与补丁字符集合"""
+	"""声明家族的来源与重绘字符集合"""
 
-	patch: str
 	complete: str
 	source: str
 	cjk: str
 	minimum: int
 	codepoints: tuple[int, ...]
 	italic_codepoints: tuple[int, ...]
+	terminal: NotRequired[bool]
 
 
 class OutlineDesign(TypedDict):
@@ -45,7 +45,7 @@ class OutlineDesign(TypedDict):
 	slanted_codepoints: list[int]
 	punctuation_top_reference: int
 	punctuation_dot_shift: float
-	punctuation_right_shift_fraction: float
+	punctuation_right_shift: int
 	outline_design_version: int
 	source_fingerprint: str
 
@@ -67,36 +67,39 @@ class BuildJob(OutlineDesign):
 	output: str
 
 
-SANS_PATCH = (*map(ord, "*-01Ol|—…"), *QUOTES)
-SERIF_PATCH = tuple(map(ord, "*-01O|—…"))
+SANS_MODIFIED = (*map(ord, "*-01Ol|—…"), *QUOTES)
+SERIF_MODIFIED = tuple(map(ord, "*-01O|—…"))
 FAMILIES: dict[str, FamilyConfig] = {
 	"sans": {
-		"patch": "Sha1 Sans Patch",
 		"complete": "Sha1 Sans",
 		"source": "Noto_Sans",
 		"cjk": "Noto_Sans_SC",
 		"minimum": 100,
-		"codepoints": (*SANS_PATCH, *PUNCTUATION),
-		"italic_codepoints": SANS_PATCH,
+		"codepoints": (*SANS_MODIFIED, *PUNCTUATION),
+		"italic_codepoints": SANS_MODIFIED,
 	},
 	"mono": {
-		"patch": "Sha1 Sans Mono Patch",
-		"complete": "Sha1 Sans Mono",
+		"complete": "Sha1 IDE",
 		"source": "Noto_Sans_Mono",
 		"cjk": "Noto_Sans_SC",
 		"minimum": 100,
-		"codepoints": (*SANS_PATCH, *PUNCTUATION),
+		"codepoints": (*SANS_MODIFIED, *PUNCTUATION),
 		"italic_codepoints": (),
 	},
 	"serif": {
-		"patch": "Sha1 Serif Patch",
 		"complete": "Sha1 Serif",
 		"source": "Noto_Serif",
 		"cjk": "Noto_Serif_SC",
 		"minimum": 200,
-		"codepoints": (*SERIF_PATCH, *PUNCTUATION),
-		"italic_codepoints": SERIF_PATCH,
+		"codepoints": (*SERIF_MODIFIED, *PUNCTUATION),
+		"italic_codepoints": SERIF_MODIFIED,
 	},
+}
+
+FAMILIES["terminal"] = {
+	**FAMILIES["mono"],
+	"complete": "Sha1 Terminal",
+	"terminal": True,
 }
 
 
@@ -105,11 +108,22 @@ def italic_styles(key: str) -> tuple[bool, ...]:
 	return (False, True) if FAMILIES[key]["italic_codepoints"] else (False,)
 
 
-def iter_styles() -> Iterator[tuple[str, FamilyConfig, bool]]:
+def iter_styles(
+	*, outlines_only: bool = False
+) -> Iterator[tuple[str, FamilyConfig, bool]]:
 	"""按发布顺序遍历家族及其样式"""
 	for key, config in FAMILIES.items():
+		# Terminal复用IDE的FontForge母版，在编译CFF2时适配固定字格
+		if outlines_only and config.get("terminal"):
+			continue
 		for italic in italic_styles(key):
 			yield key, config, italic
+
+
+def style_jobs(jobs: list[BuildJob], key: str, italic: bool) -> list[BuildJob]:
+	"""取出发布样式对应的FontForge母版"""
+	source = "mono" if key == "terminal" else key
+	return [job for job in jobs if job["family"] == source and job["italic"] == italic]
 
 
 def family_weights(config: FamilyConfig) -> list[int]:
@@ -117,8 +131,8 @@ def family_weights(config: FamilyConfig) -> list[int]:
 	return [weight for weight in WEIGHTS if weight >= config["minimum"]]
 
 
-def patch_codepoints(config: FamilyConfig, italic: bool = False) -> tuple[int, ...]:
-	"""返回当前样式需要编码的补丁字符集"""
+def modified_codepoints(config: FamilyConfig, italic: bool = False) -> tuple[int, ...]:
+	"""返回当前样式需要重绘的字符集"""
 	return config["italic_codepoints"] if italic else config["codepoints"]
 
 
@@ -129,7 +143,7 @@ def slanted_codepoints(key: str, italic: bool) -> tuple[int, ...]:
 
 def style_name(weight: int, width: float, italic: bool = False) -> str:
 	"""组合可安装的宽度、字重与斜体样式名称"""
-	weight_name = "" if italic and weight == 400 else WEIGHTS[weight]
+	weight_name = "" if (italic or width != 100) and weight == 400 else WEIGHTS[weight]
 	return " ".join(
 		part
 		for part in (WIDTHS[width], weight_name, "Italic" if italic else "")
@@ -142,7 +156,6 @@ DIST = ROOT / "Sha1"
 TEMP_ROOT = DIST / "temp"
 SOURCES = TEMP_ROOT / "noto"
 TEMP = TEMP_ROOT / "build"
-PATCH = DIST / "patch"
 COMPLETE = DIST / "complete"
 FONTFORGE_SCRIPT = ROOT / "src" / "main.py"
 
@@ -158,14 +171,6 @@ def license_paths():
 		{c[k] for c in FAMILIES.values() for k in ("source", "cjk")}
 	):
 		yield SOURCES / f"{directory}-OFL.txt"
-
-
-def font_path(config: FamilyConfig, italic: bool = False) -> Path:
-	"""返回样式对应的发布文件路径"""
-	style = "-Italic" if italic else ""
-	return (
-		PATCH / f"{config['patch'].replace(' ', '')}{style}-VariableFont_wdth,wght.otf"
-	)
 
 
 def complete_font_path(config: FamilyConfig, italic: bool = False) -> Path:
@@ -189,7 +194,7 @@ def source_hashes():
 
 
 def subset_font(path, codepoints):
-	"""仅提取制作补丁所需的来源轮廓"""
+	"""仅提取重绘字形所需的来源轮廓"""
 	from fontTools import subset
 	from fontTools.ttLib import TTFont
 

@@ -1,4 +1,4 @@
-"""在FontForge运行时调度字形补丁并导出原始轮廓点序"""
+"""在FontForge运行时调度字形重绘并导出原始轮廓点序"""
 
 import json
 from pathlib import Path
@@ -27,7 +27,7 @@ def run_jobs(jobs_path: Path) -> None:
 
 
 def patch_master(job: BuildJob, donors) -> None:
-	"""生成一个位置的补丁轮廓并导出原始点序"""
+	"""生成一个位置的重绘轮廓并导出原始点序"""
 	base = fontforge.open(job["base"])
 	cjk = donors[job["cjk"]]
 	quotes = fontforge.open(job["quotes"]) if job.get("quotes") else None

@@ -3,25 +3,24 @@
 import json
 import os
 import unittest
-from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from fontTools.ttLib import TTFont
-
-from build.masters import master_font
-from lib import DIST, FAMILIES, TEMP, variable_path
+from build.complete import build_complete
+from lib import DIST, FAMILIES, TEMP, style_jobs
 
 
-def master_bytes(job, number):
-	config = FAMILIES[job["family"]]
-	with (
-		patch.dict(os.environ, SHA1_RELEASE_NUMBER=number),
-		TTFont(variable_path(config["source"], job["italic"])) as original,
-		master_font(job, config, original) as font,
-	):
-		output = BytesIO()
-		font.save(output)
-		return output.getvalue()
+def font_bytes(jobs, number):
+	"""用体积较小的真实斜体文件验证发布编号不影响产物"""
+	with TemporaryDirectory(dir=TEMP) as directory:
+		path = Path(directory) / "font.otf"
+		with (
+			patch.dict(os.environ, SHA1_RELEASE_NUMBER=number),
+			patch("build.complete.complete_font_path", return_value=path),
+		):
+			build_complete(FAMILIES["sans"], style_jobs(jobs, "sans", True), True)
+		return path.read_bytes()
 
 
 class ReleaseMetadataTests(unittest.TestCase):
@@ -31,14 +30,15 @@ class ReleaseMetadataTests(unittest.TestCase):
 		self.assertCountEqual(
 			[(font["family"], font["style"]) for font in report["fonts"]],
 			[
-				("Sha1 Sans Patch", "normal"),
-				("Sha1 Sans Patch", "italic"),
-				("Sha1 Sans Mono Patch", "normal"),
-				("Sha1 Serif Patch", "normal"),
-				("Sha1 Serif Patch", "italic"),
+				("Sha1 Sans", "normal"),
+				("Sha1 Sans", "italic"),
+				("Sha1 IDE", "normal"),
+				("Sha1 Terminal", "normal"),
+				("Sha1 Serif", "normal"),
+				("Sha1 Serif", "italic"),
 			],
 		)
 
 	def test_release_number_does_not_change_font_bytes(self):
-		job = json.loads((TEMP / "jobs.json").read_text())[0]
-		self.assertEqual(master_bytes(job, "1"), master_bytes(job, "42"))
+		jobs = json.loads((TEMP / "jobs.json").read_text())
+		self.assertEqual(font_bytes(jobs, "1"), font_bytes(jobs, "42"))

@@ -28,12 +28,14 @@ in
 assert release.inputs == { };
 assert packages disabled == [ ];
 assert defaults all == defaults disabled;
-assert (defaults asDefault).monospace == [ "Sha1 Sans Mono" ];
+assert (defaults asDefault).monospace == [ "Sha1 IDE" ];
 assert (defaults asDefault).sansSerif == [ "Sha1 Sans" ];
 assert (defaults asDefault).serif == [ "Sha1 Serif" ];
 assert packages asDefault == packages all;
 pkgs.runCommand "check-sha1-release" { } ''
   package=${builtins.head (packages all)}
+  test -f "$package/share/fonts/opentype/Sha1IDE-VariableFont_wdth,wght.otf"
+  test -f "$package/share/fonts/opentype/Sha1Terminal-VariableFont_wdth,wght.otf"
   diff -r ${../../Sha1/complete} "$package/share/fonts/opentype"
   cmp ${../../Sha1/OFL.txt} "$package/share/doc/sha1-fonts/OFL.txt"
   touch "$out"

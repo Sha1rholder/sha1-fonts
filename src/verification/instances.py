@@ -19,7 +19,10 @@ def check_instance(
 	"""比较发布字体与母版并检查独立几何约束"""
 	position = f"{job['family']} {'Italic' if job['italic'] else 'Roman'} {job['weight']} {job['width']}"
 	instance = interpolation.sample(
-		font, {"wght": job["weight"], "wdth": job["width"]}, rounded=True
+		font,
+		{"wght": job["weight"], "wdth": job["width"]},
+		rounded=True,
+		codepoints=job["codepoints"],
 	)
 	expected = masters.master_font(job, config, original)
 	base = TTFont(job["base"])
@@ -35,8 +38,9 @@ def check_instance(
 	latin.check_middle_alignment(instance, base, position)
 	latin.check_ellipsis(instance, base, cjk, position)
 	if not job["italic"]:
-		punctuation.check_punctuation(instance, cjk, position)
-		punctuation.check_shifted_cjk_punctuation(instance, cjk, position)
+		shift = 150
+		punctuation.check_punctuation(instance, cjk, position, shift)
+		punctuation.check_shifted_cjk_punctuation(instance, cjk, position, shift)
 		punctuation.check_parentheses(instance, cjk, position)
 	if 0x4F in cmap:
 		custom.check_o(instance, base, position)
@@ -58,7 +62,13 @@ def check_instance(
 		latin.check_mono_letters(instance, base, position)
 	latin.check_zero(instance, base, job["family"], position)
 	if upright is not None:
-		styles.check_italic_coverage(actual_instance, upright, job)
+		with interpolation.sample(
+			upright,
+			{"wght": job["weight"], "wdth": job["width"]},
+			rounded=True,
+			codepoints=job["codepoints"],
+		) as reference:
+			styles.check_italic_coverage(actual_instance, reference, job)
 	if instance is not actual_instance:
 		actual_instance.close()
 	for resource in (instance, expected, base, cjk, quotes):

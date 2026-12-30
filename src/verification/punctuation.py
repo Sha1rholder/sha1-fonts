@@ -2,7 +2,6 @@
 
 from lib import (
 	PUNCTUATION_DOT_SHIFT,
-	PUNCTUATION_RIGHT_SHIFT_FRACTION,
 	PUNCTUATION_TOP_REFERENCE,
 )
 
@@ -18,7 +17,7 @@ from .geometry import (
 )
 
 
-def check_punctuation(font, cjk, position):
+def check_punctuation(font, cjk, position, right_shift):
 	"""核对加粗、顶线以及与逗号点头同宽的空心圆"""
 	period = outline(cjk, best_cmap(cjk)[0x3002])
 	period_boxes = sorted(
@@ -56,11 +55,6 @@ def check_punctuation(font, cjk, position):
 			else None
 		)
 		dot_shift = PUNCTUATION_DOT_SHIFT if cp in (0xFF01, 0xFF1F) else 0
-		right_shift = (
-			font["hmtx"][best_cmap(font)[cp]][0] * PUNCTUATION_RIGHT_SHIFT_FRACTION
-			if cp in (0xFF01, 0xFF0C, 0xFF1A, 0xFF1B, 0xFF1F)
-			else 0
-		)
 		require(
 			glyph.numberOfContours == source.numberOfContours + len(dots),
 			f"Punctuation contours: {position} {cp:04X}",
@@ -155,8 +149,8 @@ def check_punctuation(font, cjk, position):
 			)
 
 
-def check_shifted_cjk_punctuation(font, cjk, position):
-	"""核对顿号和句号仅右移一个八分之一步进"""
+def check_shifted_cjk_punctuation(font, cjk, position, right_shift):
+	"""核对顿号和句号仅按家族设定右移"""
 	for cp in (0x3001, 0x3002):
 		name = best_cmap(font)[cp]
 		glyph = outline(font, name)
@@ -172,25 +166,24 @@ def check_shifted_cjk_punctuation(font, cjk, position):
 		check_source_points(
 			glyph,
 			source,
-			offset_x=font["hmtx"][name][0] * PUNCTUATION_RIGHT_SHIFT_FRACTION,
+			offset_x=right_shift,
 		)
 
 
 def check_parentheses(font, cjk, position):
-	"""核对括号只缩小步进且横线准确连接字格五分点与主体"""
+	"""核对700单位步进及原有括号轮廓和横线位置"""
 	for cp in (0xFF08, 0xFF09):
 		glyph = outline(font, best_cmap(font)[cp])
 		source = outline(cjk, best_cmap(cjk)[cp])
 		original_width = cjk["hmtx"][best_cmap(cjk)[cp]][0]
 		width = font["hmtx"][best_cmap(font)[cp]][0]
-		require(
-			width == round(original_width * 2 / 3), f"Parenthesis advance: {position}"
-		)
+		require(width == 700, f"Parenthesis advance: {position}")
 		require(glyph.numberOfContours == 2, f"Parenthesis contour count: {position}")
-		shift = width - original_width if cp == 0xFF08 else 0
+		design_width = round(original_width * 2 / 3)
+		shift = design_width - original_width if cp == 0xFF08 else 0
 		check_source_points(glyph, source, offset_x=shift)
 		bar = contour_bounds(glyph, 1)
-		target = width / 5 if cp == 0xFF08 else width * 4 / 5
+		target = design_width / 5 if cp == 0xFF08 else design_width * 4 / 5
 		require(
 			abs((bar[0] if cp == 0xFF08 else bar[2]) - target) <= 1.1,
 			f"Parenthesis fifth position: {position}",

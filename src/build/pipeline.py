@@ -1,7 +1,9 @@
 """组织来源准备、FontForge轮廓处理、变量合成和发布清单"""
 
 import json
+import os
 import subprocess
+from concurrent.futures import ProcessPoolExecutor
 
 import fontTools
 
@@ -11,14 +13,14 @@ from lib import (
 	COMPLETE,
 	DIST,
 	FONTFORGE_SCRIPT,
-	PATCH,
 	ROOT,
 	TEMP,
 	BuildJob,
 	iter_styles,
+	style_jobs,
 )
 
-from . import complete, family
+from . import complete
 from . import jobs as build_jobs
 
 
@@ -29,9 +31,9 @@ def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 		jobs = json.loads(jobs_path.read_text(encoding="ascii"))
 	else:
 		jobs = []
-		for key, config, italic in iter_styles():
+		for key, config, italic in iter_styles(outlines_only=True):
 			print(
-				f"Preparing {config['patch']} {'Italic' if italic else 'Roman'}",
+				f"Preparing {config['complete']} {'Italic' if italic else 'Roman'}",
 				flush=True,
 			)
 			jobs.extend(build_jobs.prepare_jobs(key, config, italic))
@@ -54,29 +56,26 @@ def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 				check=True,
 			)
 		pending.replace(jobs_path)
-		print(f"FontForge patched {len(jobs)} masters", flush=True)
+		print(f"FontForge prepared {len(jobs)} masters", flush=True)
 	build_jobs.validate_jobs(jobs)
 	return jobs
 
 
 def build_fonts(reuse_outlines: bool = False) -> None:
 	"""构建所有家族样式并确认来源未改写后发布清单"""
-	for directory in (TEMP, DIST, PATCH, COMPLETE):
+	for directory in (TEMP, DIST, COMPLETE):
 		directory.mkdir(parents=True, exist_ok=True)
 	noto.prepare()
 	before = sources.source_hashes()
 	jobs = prepare_outlines(reuse_outlines)
-	outputs = [
-		family.build_family(
-			config,
-			[job for job in jobs if job["family"] == key and job["italic"] == italic],
-			italic,
-		)
-		for key, config, italic in iter_styles()
-	]
-	outputs.extend(
-		complete.build_complete(config, italic) for _, config, italic in iter_styles()
-	)
+	with ProcessPoolExecutor(max_workers=min(4, os.process_cpu_count() or 1)) as pool:
+		builds = [
+			pool.submit(
+				complete.build_complete, config, style_jobs(jobs, key, italic), italic
+			)
+			for key, config, italic in iter_styles()
+		]
+		outputs = [build.result() for build in builds]
 	sources.write_license()
 	if before != sources.source_hashes():
 		raise RuntimeError("An original source file changed during the build")

@@ -89,7 +89,7 @@ class Handler(SimpleHTTPRequestHandler):
 				time.sleep(2)
 			if (
 				mode == "failure"
-				and "/mono-patch-" in self.path
+				and "/mono-complete-" in self.path
 				and not Handler.failed_once
 			):
 				Handler.failed_once = True

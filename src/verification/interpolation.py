@@ -12,13 +12,21 @@ from . import custom, latin
 from .geometry import best_cmap, bounds, outline, require
 
 
-def sample(font, location, *, rounded=False):
+def sample(font, location, *, rounded=False, codepoints=None):
 	"""直接采样浮点轮廓，避免静态实例把中间控制点先取整"""
 	glyphs = font.getGlyphSet(location=location)
 	builder = FontBuilder(font["head"].unitsPerEm, isTTF=False)
-	builder.setupGlyphOrder(font.getGlyphOrder())
-	strings, metrics = {}, {}
-	for name, glyph in glyphs.items():
+	# 完整字体与供体的字形名不同，按码位统一到静态母版的命名
+	cmap = best_cmap(font)
+	selected = {
+		cp: f"uni{cp:04X}" for cp in (codepoints if codepoints is not None else cmap)
+	}
+	builder.setupGlyphOrder([".notdef", *selected.values()])
+	builder.setupCharacterMap(selected)
+	strings = {".notdef": T2CharStringPen(None, None, CFF2=True).getCharString()}
+	metrics = {".notdef": (0, 0)}
+	for cp, name in selected.items():
+		glyph = glyphs[cmap[cp]]
 		pen = T2CharStringPen(
 			None, glyphs, roundTolerance=0.5 if rounded else 0, CFF2=True
 		)
@@ -28,7 +36,7 @@ def sample(font, location, *, rounded=False):
 	builder.setupCFF2(strings)
 	builder.setupHorizontalMetrics(metrics)
 	result = builder.font
-	for tag in ("post", "cmap", "hhea"):
+	for tag in ("post", "hhea"):
 		result[tag] = font[tag]
 	return result
 
@@ -59,6 +67,7 @@ def check_intermediate(
 			instance = sample(
 				font,
 				{"wght": (low + high) / 2, "wdth": (narrow + wide) / 2},
+				codepoints=jobs[0]["codepoints"],
 			)
 			corners = [
 				masters[(weight, width)]
@@ -70,7 +79,7 @@ def check_intermediate(
 				width = instance["hmtx"][name][0]
 				require(
 					box[0] < box[2] and box[1] < box[3] and width > 0,
-					f"Invalid intermediate: {config['patch']} {cp:04X}",
+					f"Invalid intermediate: {config['complete']} {cp:04X}",
 				)
 				location = {"wght": (low + high) / 2, "wdth": (narrow + wide) / 2}
 				actual = outline(instance, name)
@@ -86,18 +95,18 @@ def check_intermediate(
 						)
 						require(
 							abs(point[dimension] - average) <= 0.1,
-							f"Nonlinear interpolation: {config['patch']} {cp:04X} {location} {index} {point} {average}",
+							f"Nonlinear interpolation: {config['complete']} {cp:04X} {location} {index} {point} {average}",
 						)
 				require(
 					abs(width - sum(corner["hmtx"][name][0] for corner in corners) / 4)
 					<= 1,
-					f"Intermediate advance: {config['patch']} {cp:04X}",
+					f"Intermediate advance: {config['complete']} {cp:04X}",
 				)
 			with sample(
 				source,
 				{"wght": (low + high) / 2, "wdth": (narrow + wide) / 2},
 			) as base:
-				position = f"{config['patch']} {'Italic' if jobs[0]['italic'] else 'Roman'} {(low + high) / 2} {(narrow + wide) / 2}"
+				position = f"{config['complete']} {'Italic' if jobs[0]['italic'] else 'Roman'} {(low + high) / 2} {(narrow + wide) / 2}"
 				custom.check_o(instance, base, position)
 				latin.check_bar(instance, base, position)
 				if 0x31 in best_cmap(instance):

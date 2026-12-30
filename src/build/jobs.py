@@ -10,7 +10,7 @@ from lib import (
 	OUTLINE_DESIGN_VERSION,
 	PUNCTUATION,
 	PUNCTUATION_DOT_SHIFT,
-	PUNCTUATION_RIGHT_SHIFT_FRACTION,
+	PUNCTUATION_RIGHT_SHIFT,
 	PUNCTUATION_TOP_REFERENCE,
 	QUOTES,
 	TEMP,
@@ -20,7 +20,7 @@ from lib import (
 	OutlineDesign,
 	family_weights,
 	iter_styles,
-	patch_codepoints,
+	modified_codepoints,
 	slanted_codepoints,
 	variable_path,
 )
@@ -37,11 +37,11 @@ def source_fingerprint():
 def outline_design(key: str, italic: bool) -> OutlineDesign:
 	"""生成任务和核对缓存时使用同一组轮廓参数"""
 	return {
-		"codepoints": list(patch_codepoints(FAMILIES[key], italic)),
+		"codepoints": list(modified_codepoints(FAMILIES[key], italic)),
 		"slanted_codepoints": list(slanted_codepoints(key, italic)),
 		"punctuation_top_reference": PUNCTUATION_TOP_REFERENCE,
 		"punctuation_dot_shift": PUNCTUATION_DOT_SHIFT,
-		"punctuation_right_shift_fraction": PUNCTUATION_RIGHT_SHIFT_FRACTION,
+		"punctuation_right_shift": PUNCTUATION_RIGHT_SHIFT[key],
 		"outline_design_version": OUTLINE_DESIGN_VERSION,
 		"source_fingerprint": source_fingerprint(),
 	}
@@ -50,7 +50,7 @@ def outline_design(key: str, italic: bool) -> OutlineDesign:
 def prepare_jobs(
 	key: str, config: FamilyConfig, italic: bool = False
 ) -> list[BuildJob]:
-	"""按各补丁来源选择样式并准备全部宽度字重位置"""
+	"""按各重绘来源选择样式并准备全部宽度字重位置"""
 	work = TEMP / key / ("italic" if italic else "normal")
 	work.mkdir(parents=True, exist_ok=True)
 	jobs: list[BuildJob] = []
@@ -91,7 +91,7 @@ def prepare_jobs(
 					"italic_angle": base["post"].italicAngle,
 					"caret_slope_rise": base["hhea"].caretSlopeRise,
 					"caret_slope_run": base["hhea"].caretSlopeRun,
-					"output": str(work / f"patch-{stem}.json"),
+					"output": str(work / f"outlines-{stem}.json"),
 				}
 				if quotes is not None:
 					job["quotes"] = sources.instantiate(
@@ -106,10 +106,10 @@ def prepare_jobs(
 
 
 def validate_jobs(jobs: list[BuildJob]) -> None:
-	"""拒绝缺失、重复或使用旧补丁设计的轮廓缓存"""
+	"""拒绝缺失、重复或使用旧重绘设计的轮廓缓存"""
 	expected = {
 		(key, italic, weight, width)
-		for key, config, italic in iter_styles()
+		for key, config, italic in iter_styles(outlines_only=True)
 		for weight in family_weights(config)
 		for width in WIDTHS
 	}

@@ -103,7 +103,7 @@ def prepare_latin(lock):
 			tar.extractall(tmp, filter="data")
 		root = Path(tmp) / f"{lock['repository'].split('/')[-1]}-{rev}"
 		packages = []
-		for _, config, italic in iter_styles():
+		for _, config, italic in iter_styles(outlines_only=True):
 			name = config["source"]
 			packages.append(
 				root

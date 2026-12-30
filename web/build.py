@@ -1,4 +1,4 @@
-"""构建独立展示页；仅使用Patch与保留可变轴的Noto子集"""
+"""构建独立展示页；按需加载Sha1完整字体与Noto的可变子集"""
 
 import hashlib
 import io
@@ -25,10 +25,9 @@ from lib import (
 	EPOCH,
 	FAMILIES,
 	TEMP_ROOT,
-	font_path,
+	complete_font_path,
 	italic_styles,
 	license_paths,
-	patch_codepoints,
 	variable_path,
 )
 
@@ -69,11 +68,9 @@ class SampleText(HTMLParser):
 			self.points.update(map(ord, data))
 
 
-def chunks_for(codepoints, seed, patch=False):
-	"""基础子集优先，其余按256码位区间分片，Patch保持独立"""
+def chunks_for(codepoints, seed):
+	"""基础子集优先，其余按256码位区间分片"""
 	points = set(codepoints)
-	if patch:
-		return [points]
 	chunks = [points & seed] if points & seed else []
 	buckets = {}
 	for point in sorted(points - seed):
@@ -117,7 +114,7 @@ def encode_subset(path, points):
 
 
 def build_source(task):
-	key, path, seed, is_patch = task
+	key, path, seed, allow_local = task
 	path = Path(path)
 	source_hash = hashlib.sha256(path.read_bytes()).hexdigest()
 	with TTFont(path) as font:
@@ -131,10 +128,10 @@ def build_source(task):
 	result = {
 		"axes": axes,
 		"ranges": ranges(points),
-		"local": [name for name in names if name] if not is_patch else [],
+		"local": [name for name in names if name] if allow_local else [],
 		"chunks": [],
 	}
-	for index, chunk in enumerate(chunks_for(points, seed, is_patch)):
+	for index, chunk in enumerate(chunks_for(points, seed)):
 		cache_key = hashlib.sha256(
 			f"v1/{__version__}/{source_hash}/{sorted(chunk)}".encode()
 		).hexdigest()
@@ -206,18 +203,6 @@ def coverage_guard(points, width):
 
 
 def main():
-	for key, config in FAMILIES.items():
-		for italic in italic_styles(key):
-			path = font_path(config, italic)
-			if not path.is_file():
-				raise SystemExit(
-					"Missing Patch fonts. Run: uv run python src/main.py build"
-				)
-			with TTFont(path) as font:
-				if set(best_cmap(font)) != set(patch_codepoints(config, italic)):
-					raise SystemExit(
-						f"Patch character set is stale: {path}. Rebuild the fonts first."
-					)
 	if not (ROOT / "Sha1" / "OFL.txt").is_file():
 		raise SystemExit("Missing Sha1/OFL.txt; rebuild the fonts first")
 	noto.prepare()
@@ -227,46 +212,34 @@ def main():
 	(OUTPUT / "fonts").mkdir(exist_ok=True)
 	(OUTPUT / "licenses").mkdir(exist_ok=True)
 	CACHE.mkdir(parents=True, exist_ok=True)
-	tasks, families, seen = [], {}, set()
+	tasks, families = {}, {}
 	for key, config in FAMILIES.items():
-		family = {
-			"patch": f"{key}-patch",
-			"latin": f"{key}-latin",
-			"cjk": f"{config['cjk']}-web",
-		}
+		# IDE和Terminal共用原版对照，Sha1侧只从完整字体提取字形
+		latin = config["source"] + "-web"
+		cjk = config["cjk"] + "-web"
+		family = {"complete": f"{key}-complete", "latin": latin, "cjk": cjk}
+		tasks[cjk] = (cjk, str(variable_path(config["cjk"])), parser.points, True)
 		for italic in italic_styles(key):
 			suffix = "-italic" if italic else ""
-			tasks.append(
-				(
-					f"{key}-patch{suffix}",
-					str(font_path(config, italic)),
-					parser.points,
-					True,
+			path = complete_font_path(config, italic)
+			if not path.is_file():
+				raise SystemExit(
+					f"Missing {path}. Run: uv run python src/main.py build"
 				)
+			source = latin + suffix
+			derived = family["complete"] + suffix
+			tasks[source] = (
+				source,
+				str(variable_path(config["source"], italic)),
+				parser.points,
+				True,
 			)
-			tasks.append(
-				(
-					f"{key}-latin{suffix}",
-					str(variable_path(config["source"], italic)),
-					parser.points,
-					False,
-				)
-			)
+			tasks[derived] = (derived, str(path), parser.points, False)
 			if italic:
-				family.update(
-					{
-						"patchItalic": f"{key}-patch-italic",
-						"latinItalic": f"{key}-latin-italic",
-					}
-				)
-		if family["cjk"] not in seen:
-			tasks.append(
-				(family["cjk"], str(variable_path(config["cjk"])), parser.points, False)
-			)
-			seen.add(family["cjk"])
+				family.update({"completeItalic": derived, "latinItalic": source})
 		families[key] = family
 	with ProcessPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
-		fonts = dict(pool.map(build_source, tasks))
+		fonts = dict(pool.map(build_source, tasks.values()))
 	all_points = {
 		point
 		for font in fonts.values()

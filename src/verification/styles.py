@@ -5,11 +5,10 @@ from copy import deepcopy
 from typing import Any, cast
 
 from fontTools.pens.areaPen import AreaPen
-from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 import lib as sources
-from lib import FAMILIES, QUOTES, font_path, italic_styles, variable_path
+from lib import FAMILIES, QUOTES, complete_font_path, italic_styles
 
 from .geometry import best_cmap, bounds, outline, replace_outline, require
 
@@ -43,14 +42,11 @@ def check_style_sources(job, base, cjk, quotes):
 			)
 
 
-def check_italic_coverage(instance, upright, job):
+def check_italic_coverage(instance, reference, job):
 	"""核对斜体覆盖，并防止关键字符退回直立轮廓"""
 	require(
 		set(best_cmap(instance)) == ITALIC_CODEPOINTS[job["family"]],
 		f"Unexpected italic coverage: {job['family']}",
-	)
-	reference = instantiateVariableFont(
-		upright, {"wght": job["weight"], "wdth": job["width"]}, inplace=False
 	)
 	changed = set()
 	for cp in best_cmap(instance):
@@ -76,7 +72,6 @@ def check_italic_coverage(instance, upright, job):
 		<= changed,
 		f"Missing italic outlines: {job['family']}",
 	)
-	reference.close()
 
 
 def check_latin_styles():
@@ -85,31 +80,23 @@ def check_latin_styles():
 	reports = []
 	for key, config in FAMILIES.items():
 		for italic in italic_styles(key):
-			patch = TTFont(font_path(config, italic))
-			source = sources.subset_font(
-				variable_path(config["source"], italic), codepoints
-			)
+			font = sources.subset_font(complete_font_path(config, italic), codepoints)
 			instances = {
-				(font, weight): instantiateVariableFont(
+				weight: instantiateVariableFont(
 					font, {"wght": weight, "wdth": 100}, inplace=False
 				)
-				for font in (patch, source)
 				for weight in (400, 700)
 			}
 			for cp in codepoints:
-				font = patch if cp in best_cmap(patch) else source
 				require(cp in best_cmap(font), f"Missing Latin glyph: {key} {cp:04X}")
 				os2 = cast(Any, font["OS/2"])
-				expected_italic = italic and not (
-					key == "mono" and cp not in best_cmap(patch)
-				)
 				require(
-					bool(os2.fsSelection & 1) == expected_italic,
+					bool(os2.fsSelection & 1) == italic,
 					f"Missing font style: {key} {italic} {cp:04X}",
 				)
 				areas = []
 				for weight in (400, 700):
-					instance = instances[(font, weight)]
+					instance = instances[weight]
 					glyph_set = instance.getGlyphSet()
 					pen = AreaPen(glyph_set)
 					glyph_set[best_cmap(instance)[cp]].draw(pen)
@@ -117,7 +104,7 @@ def check_latin_styles():
 				name = best_cmap(font)[cp]
 				require(
 					all(
-						instances[(font, weight)]["OS/2"].usWeightClass == weight
+						instances[weight]["OS/2"].usWeightClass == weight
 						for weight in (400, 700)
 					),
 					f"Wrong native weight: {key} {italic} {cp:04X}",
@@ -125,7 +112,7 @@ def check_latin_styles():
 				# 原始Serif下划线跨字重共用轮廓，保留该来源设计
 				if cp != 0x5F:
 					outlines = [
-						outline(instances[(font, weight)], name).coordinates
+						outline(instances[weight], name).coordinates
 						for weight in (400, 700)
 					]
 					require(
@@ -136,11 +123,11 @@ def check_latin_styles():
 						areas[1] > areas[0] * 1.01,
 						f"Missing bold outline: {key} {italic} {cp:04X} {areas}",
 					)
-			for font in (*instances.values(), patch, source):
-				font.close()
+			for resource in (*instances.values(), font):
+				resource.close()
 			reports.append(
 				{
-					"family": config["patch"],
+					"family": config["complete"],
 					"style": "italic" if italic else "normal",
 					"glyphs": len(codepoints),
 				}
@@ -153,7 +140,7 @@ def check_latin_styles():
 
 
 def upright_geometry(instance, job):
-	"""反向展开构建时的倾斜，以独立核验原补丁形状和步进"""
+	"""反向展开构建时的倾斜，以独立核验原重绘形状和步进"""
 	geometry = deepcopy(instance)
 	slope = math.tan(math.radians(-job["italic_angle"]))
 	for cp in job["slanted_codepoints"]:

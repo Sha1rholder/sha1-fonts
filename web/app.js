@@ -3,9 +3,11 @@
 (() => {
 	const $ = (selector) => document.querySelector(selector);
 	const specimens = [...document.querySelectorAll(".specimen")];
+	const familyNames = {sans: "Sans", mono: "IDE", terminal: "Terminal", serif: "Serif"};
+	const kindNames = {complete: "Sha1完整字体", noto: "原版Noto"};
 	for (const specimen of specimens) {
 		specimen.setAttribute("role", "group");
-		specimen.setAttribute("aria-label", `${specimen.dataset.family === "mono" ? "Mono" : specimen.dataset.family === "serif" ? "Serif" : "Sans"}${specimen.dataset.kind === "patch" ? "Sha1补丁" : "原版Noto"}字体样本`);
+		specimen.setAttribute("aria-label", `${familyNames[specimen.dataset.family]} · ${kindNames[specimen.dataset.kind]}样本`);
 	}
 	const input = $("#test-text");
 	const defaults = input.value;
@@ -151,14 +153,10 @@
 
 	function fontChain(specimen, italic) {
 		const family = manifest.families[specimen.dataset.family];
-		const result = [];
-		if (specimen.dataset.kind === "patch") {
-			if (italic && family.patchItalic) result.push(family.patchItalic);
-			result.push(family.patch);
+		if (specimen.dataset.kind === "complete") {
+			return italic && family.completeItalic ? [family.completeItalic, family.complete] : [family.complete];
 		}
-		if (italic && family.latinItalic) result.push(family.latinItalic);
-		result.push(family.latin, family.cjk);
-		return result;
+		return [italic && family.latinItalic ? family.latinItalic : family.latin, family.cjk];
 	}
 	function prepareText(text, chain) {
 		const requirements = new Map();

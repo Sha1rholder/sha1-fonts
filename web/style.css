@@ -111,6 +111,7 @@ input[type="checkbox"] { accent-color: var(--ink); width: 15px; height: 15px; ma
 .live-specimen { min-height: 144px; }
 .font-sample { font-synthesis: none; font-style: normal; font-variant-ligatures: none; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; font-kerning: normal; }
 .live-specimen .font-sample { font-size: var(--sample-size); text-autospace: normal; }
+[data-family="terminal"] .font-sample, #terminal .font-sample { text-autospace: no-autospace; text-spacing-trim: space-all; font-kerning: none; }
 .mobile-label { display: none; }
 .load-status { margin: 12px 0; color: var(--muted); font: 12px/1.8 system-ui, sans-serif; }
 .load-status .text-button { margin-left: 12px; }

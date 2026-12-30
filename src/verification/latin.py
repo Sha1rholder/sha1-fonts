@@ -1,4 +1,4 @@
-"""核验拉丁补丁的供体轮廓、笔画、字腔和步进"""
+"""核验拉丁重绘的供体轮廓、笔画、字腔和步进"""
 
 import math
 from array import array
@@ -100,7 +100,7 @@ def stem_edges(glyph, height):
 
 
 def check_one(font, base, family, position):
-	"""独立核验实心尖顶、家族底横及收窄后的Sans步进"""
+	"""独立核验实心尖顶、家族底横及Sans的固定步进"""
 	name, source_name = best_cmap(font)[0x31], best_cmap(base)[0x31]
 	glyph, source = deepcopy(outline(font, name)), deepcopy(outline(base, source_name))
 	require(
@@ -109,7 +109,7 @@ def check_one(font, base, family, position):
 	)
 	advance, source_advance = font["hmtx"][name][0], base["hmtx"][source_name][0]
 	require(
-		abs(advance - source_advance * (0.85 if family == "sans" else 1)) <= 1.1,
+		advance == 500 if family == "sans" else abs(advance - source_advance) <= 1.1,
 		f"One advance: {position}",
 	)
 	offset = (advance - source_advance) / 2

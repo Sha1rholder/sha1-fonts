@@ -47,7 +47,8 @@ class OpenTypeTests(unittest.TestCase):
 		sources = [SOURCES / name for name in source_hashes() if name.endswith(".otf")]
 		outputs = [DIST / entry["file"] for entry in manifest["fonts"]]
 		self.assertEqual(len(sources), 7)
-		self.assertEqual(len(outputs), 10)
+		self.assertEqual(len(outputs), 6)
+		self.assertTrue(all(path.parent == DIST / "complete" for path in outputs))
 		for path in sources + outputs:
 			with self.subTest(font=path.name), TTFont(path) as font:
 				self.assertEqual(path.suffix, ".otf")

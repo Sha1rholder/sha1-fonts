@@ -1,4 +1,4 @@
-"""将拉丁、SC和补丁的CFF2轮廓与HVAR步进合并到同一轴空间"""
+"""将拉丁、SC和重绘字形的CFF2轮廓与HVAR步进合并到同一轴空间"""
 
 from typing import Any, cast
 
@@ -8,27 +8,28 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.builder import buildVarData, buildVarIdxMap, buildVarRegionList
 from fontTools.varLib.instancer import instantiateVariableFont
-from fontTools.varLib.models import piecewiseLinearMap
+from fontTools.varLib.models import VariationModel, piecewiseLinearMap
 
 from lib import (
 	DIST,
 	EPOCH,
+	BuildJob,
 	FamilyConfig,
 	complete_font_path,
 	copyright_text,
-	font_path,
 	variable_path,
 )
 
+from . import family, terminal
 from .stat import build_stat_table
 
 
-def build_complete(config: FamilyConfig, italic: bool = False):
+def build_complete(config: FamilyConfig, jobs: list[BuildJob], italic: bool = False):
 	path = complete_font_path(config, italic)
 	path.parent.mkdir(parents=True, exist_ok=True)
 	with (
 		TTFont(variable_path(config["source"], italic), recalcTimestamp=False) as font,
-		TTFont(font_path(config, italic), recalcTimestamp=False) as patch,
+		family.build_grid(config, jobs, font) as grid,
 	):
 		axis = next(a for a in font["fvar"].axes if a.axisTag == "wght")
 		if axis.minValue != config["minimum"]:
@@ -36,12 +37,24 @@ def build_complete(config: FamilyConfig, italic: bool = False):
 				font, {"wght": (config["minimum"], 400, 900)}, inplace=True
 			)
 		merger = Merger(font)
+		if config.get("terminal"):
+			merger.fit_latin()
 		if not italic:
 			with TTFont(variable_path(config["cjk"])) as cjk:
-				merger.add_cjk(cjk, set(patch.getBestCmap() or {}))
-		merger.overlay(patch)
+				merger.add_cjk(
+					cjk,
+					set(grid.getBestCmap() or {}),
+					fixed=config.get("terminal", False),
+				)
+		merger.overlay(grid)
 		merger.finish()
 		_finalize(font, config, italic)
+		if config.get("terminal"):
+			terminal.fix_metrics(font)
+		elif config["source"] == "Noto_Sans_Mono":
+			# IDE保留多种步进，不继承供体的等宽分类
+			cast(Any, font["post"]).isFixedPitch = 0
+			cast(Any, font["OS/2"]).panose.bProportion = 0
 		font.save(path)
 		glyph_count = len(font.getGlyphOrder())
 	print(f"Built {path.name} ({glyph_count} glyphs)", flush=True)
@@ -102,33 +115,67 @@ class Merger:
 		self.font["hmtx"][target] = metrics
 		self.advances[target] = var_index
 
-	def overlay(self, patch):
-		"""补丁的网格支撑点必须随拉丁底字的avar一起映射"""
-		top = patch["CFF2"].cff.topDictIndex[0]
+	def overlay(self, grid):
+		"""重绘字形的网格支撑点必须随拉丁底字的avar一起映射"""
+		top = grid["CFF2"].cff.topDictIndex[0]
 		store = top.VarStore.otVarStore
 		segments = self.font["avar"].segments
 		supports = [
 			{
 				tag: tuple(piecewiseLinearMap(x, segments[tag]) for x in triple)
-				for tag, triple in r.get_support(patch["fvar"].axes).items()
+				for tag, triple in r.get_support(grid["fvar"].axes).items()
 			}
 			for r in store.VarRegionList.Region
 		]
 		vs = append_regions(self.top.VarStore.otVarStore, supports)
-		(data,) = patch["HVAR"].table.VarStore.VarData
+		(data,) = grid["HVAR"].table.VarStore.VarData
 		outer = append_regions(self.hvar.VarStore, supports, data.Item)
-		for cp, name in patch.getBestCmap().items():
+		for cp, name in grid.getBestCmap().items():
 			cs = top.CharStrings[name]
 			cs.decompile()
 			self.put(
 				cp,
 				name,
 				[vs, "vsindex", *cs.program],
-				patch["hmtx"][name],
-				(outer << 16) | patch.getGlyphID(name),
+				grid["hmtx"][name],
+				(outer << 16) | grid.getGlyphID(name),
 			)
 
-	def add_cjk(self, source, patched):
+	def fit_latin(self):
+		"""在Noto Mono的每个CFF2支撑点居中，窄体仍使用相同的步进"""
+		store = self.top.VarStore.otVarStore
+		axes = self.font["fvar"].axes
+		locations = [{}] + [
+			{tag: peak for tag, (_, peak, _) in region.get_support(axes).items()}
+			for region in store.VarRegionList.Region
+		]
+		model = VariationModel(locations, axisOrder=["wght", "wdth"])
+		sets = [
+			self.font.getGlyphSet(location=loc, normalized=True) for loc in locations
+		]
+		vs = append_regions(store, model.supports[1:])
+		codepoints = {name: cp for cp, name in self.cmap.items()}
+		private = self.top.FDArray[0].Private
+		for name in self.order:
+			cp = codepoints.get(name)
+			glyphs = [gs[name] for gs in sets]
+			advance = terminal.cell_width(cp, glyphs[0].width)
+			if all(g.width == advance for g in glyphs):
+				continue
+			program, bearing = variable_program(
+				glyphs,
+				vs,
+				private,
+				advance=advance,
+				model=model,
+				stretch=cp is not None and 0x2500 <= cp <= 0x259F,
+			)
+			self.strings[name] = T2CharString(
+				program=program, private=private, globalSubrs=self.top.GlobalSubrs
+			)
+			self.font["hmtx"][name] = (advance, bearing)
+
+	def add_cjk(self, source, modified, *, fixed=False):
 		"""SC只有一个从最细到最粗的差分。以400为原点拆成轻、重两段"""
 		(axis,) = source["fvar"].axes
 		store = source["CFF2"].cff.topDictIndex[0].VarStore.otVarStore
@@ -146,14 +193,23 @@ class Merger:
 			for w in (400, axis.minValue, axis.maxValue)
 		]
 		for cp, name in source.getBestCmap().items():
-			if cp in self.cmap or cp in patched:
+			if cp in self.cmap or cp in modified:
 				continue
 			glyphs = [gs[name] for gs in sets]
 			regular, light, black = [otRound(g.width) for g in glyphs]
-			deltas = (light - regular, black - regular)
+			advance = terminal.cell_width(cp, regular) if fixed else None
+			deltas = (0, 0) if fixed else (light - regular, black - regular)
 			index = widths.setdefault(deltas, len(widths))
-			program, bearing = cjk_program(glyphs, vs, self.top.FDArray[0].Private)
-			self.put(cp, name, program, (regular, bearing), (outer << 16) | index)
+			program, bearing = variable_program(
+				glyphs, vs, self.top.FDArray[0].Private, advance=advance
+			)
+			self.put(
+				cp,
+				name,
+				program,
+				(advance if fixed else regular, bearing),
+				(outer << 16) | index,
+			)
 		append_regions(self.hvar.VarStore, supports, list(widths))
 
 	def finish(self):
@@ -174,18 +230,23 @@ class Merger:
 				)
 
 
-def cjk_program(glyphs, vs, private):
+def variable_program(glyphs, vs, private, *, advance=None, model=None, stretch=False):
 	"""先对绝对坐标取整再计算Type 2相对差分，避免复杂汉字累积误差"""
 	programs = []
 	for glyph in glyphs:
 		pen = T2CharStringPen(None, None, CFF2=True)
-		glyph.draw(pen)
+		glyph.draw(
+			pen
+			if advance is None
+			else terminal.cell_pen(pen, glyph, advance, stretch=stretch)
+		)
 		programs.append(pen.getCharString(optimize=False).program)
 	result = [vs, "vsindex"]
 	defaults, deltas = [], []
-	for regular, light, black in zip(*programs, strict=True):
+	for values in zip(*programs, strict=True):
+		regular = values[0]
 		if isinstance(regular, str):
-			if regular != light or regular != black:
+			if len(set(values)) != 1:
 				raise ValueError(f"Incompatible CFF2 operators: {glyphs[0].name}")
 			result.extend(defaults)
 			if any(deltas):
@@ -196,7 +257,10 @@ def cjk_program(glyphs, vs, private):
 			deltas.clear()
 		else:
 			defaults.append(regular)
-			deltas.extend([light - regular, black - regular])
+			if model is None:
+				deltas.extend([values[1] - regular, values[2] - regular])
+			else:
+				deltas.extend(model.getDeltas(values, round=otRound)[1:])
 	box = T2CharString(program=programs[0], private=private).calcBounds(None)
 	return result, otRound(box[0]) if box else 0
 

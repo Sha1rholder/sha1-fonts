@@ -46,8 +46,7 @@ nix build --no-link -f .github/scripts/test-release.nix
 	cat <<'EOF'
 Download `sha1-fonts.tar.xz` and extract it.
 
-- Install the fonts in `complete/` for standalone use.
-- Use `patch/` with the corresponding Noto families.
+- Install the fonts in `Sha1/complete/`. No additional Noto fonts are required.
 - Use the archive as a flake input and import `nixosModules.default` to install prebuilt fonts on NixOS.
 
 The archive includes the OFL license, build manifest and verification report.

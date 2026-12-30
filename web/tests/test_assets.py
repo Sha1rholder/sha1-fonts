@@ -6,9 +6,15 @@ import unittest
 
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
 
-from web.build import OUTPUT, WEB, SampleText, best_cmap, chunks_for, ranges
+from web.build import (
+	OUTPUT,
+	WEB,
+	SampleText,
+	best_cmap,
+	chunks_for,
+	ranges,
+)
 
 
 class WebAssets(unittest.TestCase):
@@ -17,6 +23,14 @@ class WebAssets(unittest.TestCase):
 		cls.manifest = json.loads((OUTPUT / "fonts.json").read_text())
 
 	def test_all_subsets_cover_manifest_and_keep_axes(self):
+		from lib import iter_styles
+
+		names = {
+			self.manifest["families"][family][
+				"completeItalic" if italic else "complete"
+			]: config["complete"]
+			for family, config, italic in iter_styles()
+		}
 		for key, source in self.manifest["fonts"].items():
 			with self.subTest(source=key):
 				seen = set()
@@ -24,6 +38,9 @@ class WebAssets(unittest.TestCase):
 					data = (OUTPUT / chunk["file"]).read_bytes()
 					self.assertEqual(len(data), chunk["bytes"])
 					with TTFont(io.BytesIO(data)) as font:
+						if key in names:
+							self.assertEqual(font["name"].getDebugName(1), names[key])
+							self.assertEqual(font["name"].getDebugName(16), names[key])
 						points = set(best_cmap(font))
 						self.assertEqual(ranges(points), chunk["ranges"])
 						self.assertFalse(seen & points)
@@ -55,34 +72,42 @@ class WebAssets(unittest.TestCase):
 			}
 			self.assertLessEqual(all_points & parser.points, base_points)
 
-	def test_patch_instances_match_otf_after_conversion(self):
-		from lib import FAMILIES, font_path
+	def test_complete_instances_match_otf_after_conversion(self):
+		from lib import complete_font_path, iter_styles
 
-		for family, config in FAMILIES.items():
-			for italic in (False, True) if family != "mono" else (False,):
-				key = f"{family}-patch{'-italic' if italic else ''}"
-				woff = OUTPUT / self.manifest["fonts"][key]["chunks"][0]["file"]
+		for family, config, italic in iter_styles():
+			entry = self.manifest["families"][family]
+			key = entry["completeItalic" if italic else "complete"]
+			source = self.manifest["fonts"][key]
+			self.assertEqual(source["local"], [])
+			woff = OUTPUT / source["chunks"][0]["file"]
+			with (
+				TTFont(woff) as web_font,
+				TTFont(complete_font_path(config, italic)) as desktop,
+			):
+				self.assertEqual(source["ranges"], ranges(best_cmap(desktop)))
 				for weight, width in ((400, 100), (700, 75)):
-					with (
-						TTFont(woff) as web_font,
-						TTFont(font_path(config, italic)) as patch,
-					):
-						web_instance = instantiateVariableFont(
-							web_font, {"wght": weight, "wdth": width}, inplace=False
-						)
-						patch_instance = instantiateVariableFont(
-							patch, {"wght": weight, "wdth": width}, inplace=False
-						)
-						for point, name in best_cmap(web_instance).items():
-							original = best_cmap(patch_instance)[point]
-							self.assertEqual(
-								web_instance["hmtx"].metrics[name],
-								patch_instance["hmtx"].metrics[original],
-							)
-							actual, expected = RecordingPen(), RecordingPen()
-							web_instance.getGlyphSet()[name].draw(actual)
-							patch_instance.getGlyphSet()[original].draw(expected)
-							self.assertEqual(actual.value, expected.value)
+					location = {"wght": weight, "wdth": width}
+					web_set = web_font.getGlyphSet(location=location)
+					desktop_set = desktop.getGlyphSet(location=location)
+					for point, name in best_cmap(web_font).items():
+						original = desktop_set[best_cmap(desktop)[point]]
+						glyph = web_set[name]
+						self.assertEqual(glyph.width, original.width)
+						actual, expected = RecordingPen(), RecordingPen()
+						glyph.draw(actual)
+						original.draw(expected)
+						self.assertEqual(actual.value, expected.value)
+
+	def test_terminal_grid(self):
+		source = self.manifest["fonts"]["terminal-complete"]
+		with TTFont(OUTPUT / source["chunks"][0]["file"]) as font:
+			cmap = best_cmap(font)
+			for location in ({"wght": 100, "wdth": 62.5}, {"wght": 650, "wdth": 81.25}):
+				glyphs = font.getGlyphSet(location=location)
+				for text, width in (("0（）", 600), ("文件—…：；！？", 1200)):
+					for char in text:
+						self.assertEqual(glyphs[cmap[ord(char)]].width, width)
 
 	def test_only_woff2_and_all_licenses_are_packaged(self):
 		for source in self.manifest["fonts"].values():

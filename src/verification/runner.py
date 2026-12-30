@@ -14,13 +14,14 @@ from lib import (
 	TEMP,
 	BuildJob,
 	FamilyConfig,
-	font_path,
+	complete_font_path,
 	iter_styles,
-	patch_codepoints,
+	modified_codepoints,
+	style_jobs,
 	variable_path,
 )
 
-from . import complete, instances, interpolation, metadata, styles
+from . import complete, instances, interpolation, metadata, styles, terminal
 from .geometry import require
 
 
@@ -36,23 +37,18 @@ def main() -> None:
 		verify_family(
 			key,
 			config,
-			[job for job in jobs if job["family"] == key and job["italic"] == italic],
+			style_jobs(jobs, key, italic),
 			italic,
 			postscript_names,
 		)
 		for key, config, italic in iter_styles()
 	]
 	latin_reports = styles.check_latin_styles()
-	complete_reports = [
-		complete.verify_complete_family(config, italic)
-		for _, config, italic in iter_styles()
-	]
 	(DIST / "verification.json").write_text(
 		json.dumps(
 			{
 				"fonts": reports,
 				"latin_styles": latin_reports,
-				"complete_fonts": complete_reports,
 				"source_files_unchanged": True,
 				"original_licenses_preserved": True,
 			},
@@ -72,33 +68,41 @@ def verify_family(
 	postscript_names: set[str],
 ):
 	"""验证一个家族样式的元数据、全部实例和整形结果"""
-	path = font_path(config, italic)
+	path = complete_font_path(config, italic)
 	with (
 		TTFont(path, checkChecksums=2, recalcTimestamp=False) as font,
 		TTFont(variable_path(config["source"], italic)) as original,
 	):
 		metadata.check_font(font, key, config, italic, family_jobs, postscript_names)
-		upright = TTFont(font_path(config)) if italic else None
-		try:
-			for job in family_jobs:
-				instances.check_instance(font, job, config, original, upright)
-		finally:
-			if upright is not None:
-				upright.close()
-		intermediate_count = interpolation.check_intermediate(
-			font, config, family_jobs, original
-		)
+		complete.check_sources(font, original, config, italic)
+		glyph_count = len(font.getGlyphOrder())
+		codepoint_count = len(font.getBestCmap() or {})
+		if config.get("terminal"):
+			intermediate_count = terminal.check_grid(font, family_jobs)
+		else:
+			upright = TTFont(complete_font_path(config)) if italic else None
+			try:
+				for job in family_jobs:
+					instances.check_instance(font, job, config, original, upright)
+			finally:
+				if upright is not None:
+					upright.close()
+			intermediate_count = interpolation.check_intermediate(
+				font, config, family_jobs, original
+			)
 		check_shaping(path, key, config, italic)
 	report = {
-		"family": config["patch"],
+		"family": config["complete"],
 		"style": "italic" if italic else "normal",
 		"named_instances": len(family_jobs),
+		"glyphs": glyph_count,
+		"codepoints": codepoint_count,
 		"intermediate_instances": intermediate_count,
 		"bytes": path.stat().st_size,
 		"sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
 	}
 	print(
-		f"Verified {config['patch']} {'Italic' if italic else 'Roman'}: {len(family_jobs)} named + {intermediate_count} intermediate instances",
+		f"Verified {config['complete']} {'Italic' if italic else 'Roman'}: {len(family_jobs)} named + {intermediate_count} intermediate instances",
 		flush=True,
 	)
 	return report
@@ -114,7 +118,8 @@ def check_shaping(path, key, config, italic):
 			[
 				executable,
 				str(path),
-				"--text=" + "".join(chr(cp) for cp in patch_codepoints(config, italic)),
+				"--text="
+				+ "".join(chr(cp) for cp in modified_codepoints(config, italic)),
 				f"--variations=wght={weight},wdth={width}",
 			],
 			capture_output=True,

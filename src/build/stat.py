@@ -1,4 +1,4 @@
-"""补丁和完整字体共用的样式属性表"""
+"""完整字体的样式属性表"""
 
 from fontTools.otlLib.builder import buildStatTable
 from fontTools.ttLib import TTFont

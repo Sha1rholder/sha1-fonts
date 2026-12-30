@@ -29,7 +29,7 @@ class JobCacheTests(unittest.TestCase):
 			"outline_design_version",
 			"punctuation_top_reference",
 			"punctuation_dot_shift",
-			"punctuation_right_shift_fraction",
+			"punctuation_right_shift",
 		):
 			value = first[field]
 			changed = [*value, 0x20] if isinstance(value, list) else value + 1

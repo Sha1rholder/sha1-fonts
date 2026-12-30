@@ -76,28 +76,28 @@ def patch_punctuation(glyph, period, stem_top=None, dot_shift=0, ring_diameter=N
 	glyph.foreground = layer
 
 
-def shift_punctuation_right(glyph, fraction):
-	"""将标点全部轮廓右移指定步进比例且保留原步进"""
+def shift_punctuation_right(glyph, offset):
+	"""将标点全部轮廓右移指定距离且保留原步进"""
 	width = glyph.width
-	glyph.transform(psMat.translate(width * fraction, 0))
+	glyph.transform(psMat.translate(offset, 0))
 	glyph.width = width
 
 
 def mark_parenthesis(glyph, left_side):
-	"""裁掉外侧三分之一字格并将中部横线连接到字格五分点"""
+	"""保留原有括号轮廓和横线位置，仅将步进设为700"""
 	original_width = glyph.width
-	width = int(original_width * 2 / 3 + 0.5)
+	design_width = int(original_width * 2 / 3 + 0.5)
 	if left_side:
-		glyph.transform(psMat.translate(width - original_width, 0))
-	glyph.width = width
+		glyph.transform(psMat.translate(design_width - original_width, 0))
+	glyph.width = 700
 	_, bottom, _, top = glyph.boundingBox()
 	center_y = (bottom + top) / 2
 	stem_left, stem_right = glyph.foreground.xBoundsAtY(center_y)
 	thickness = max(12, (stem_right - stem_left) * 0.7)
 	if left_side:
-		start, end = width / 5, (stem_left + stem_right) / 2
+		start, end = design_width / 5, (stem_left + stem_right) / 2
 	else:
-		start, end = (stem_left + stem_right) / 2, width * 4 / 5
+		start, end = (stem_left + stem_right) / 2, design_width * 4 / 5
 	glyph.foreground += geometry.rectangle(
 		start, center_y - thickness / 2, end, center_y + thickness / 2
 	)
@@ -115,7 +115,7 @@ def patch_cjk(target, cjk, job: BuildJob) -> None:
 		if point.y >= (bottom + top) / 2
 	]
 	ring_diameter = max(head_x) - min(head_x)
-	shift_punctuation_right(comma, job["punctuation_right_shift_fraction"])
+	shift_punctuation_right(comma, job["punctuation_right_shift"])
 	for codepoint in (0xFF01, 0xFF1A, 0xFF1B, 0xFF1F):
 		stem_top = (
 			cjk[job["punctuation_top_reference"]].boundingBox()[3]
@@ -131,10 +131,10 @@ def patch_cjk(target, cjk, job: BuildJob) -> None:
 			dot_shift=shift_dot,
 			ring_diameter=ring_diameter,
 		)
-		shift_punctuation_right(glyph, job["punctuation_right_shift_fraction"])
+		shift_punctuation_right(glyph, job["punctuation_right_shift"])
 	for codepoint in (0x3001, 0x3002):
 		glyph = transforms.copy_glyph(target, cjk, codepoint)
-		shift_punctuation_right(glyph, job["punctuation_right_shift_fraction"])
+		shift_punctuation_right(glyph, job["punctuation_right_shift"])
 	for codepoint in (0xFF08, 0xFF09):
 		glyph = transforms.copy_glyph(target, cjk, codepoint)
 		mark_parenthesis(glyph, codepoint == 0xFF08)
