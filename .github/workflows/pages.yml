@@ -53,14 +53,20 @@ jobs:
         if: github.event_name == 'pull_request'
         run: uv run --frozen python src/main.py build
 
-      - name: Download latest released Patch fonts
+      - name: Prepare Patch fonts for Pages
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release download --pattern Sha1-Patch.tar.xz --dir Sha1/temp/pages-release
-          tar -xJf Sha1/temp/pages-release/Sha1-Patch.tar.xz
+          tag=$(gh release view --json tagName,assets --jq 'select(any(.assets[]; .name == "sha1-fonts.tar.xz")) | .tagName')
+          if [[ -n $tag ]]; then
+            gh release download "$tag" --pattern sha1-fonts.tar.xz --output - |
+              tar -xJf - Sha1/patch Sha1/OFL.txt
+          else
+            # 首次发布统一压缩包前，旧版TTF补丁无法用于当前网页
+            uv run --frozen python src/main.py build
+          fi
 
       - name: Build website
         run: uv run --frozen python web/build.py

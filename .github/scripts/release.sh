@@ -38,10 +38,26 @@ fi
 
 bash .github/scripts/package.sh
 
-printf 'Version %s, built and verified from commit [%s](%s/%s/commit/%s).\n\nChoose one archive:\n- Sha1-Complete.tar.xz: standalone complete fonts.\n- Sha1-Patch.tar.xz: lightweight patches for use with the Noto font families.\n- Sha1-Nix.tar.xz: complete fonts with a Nix flake and Home Manager module.\n\nAll archives include the OFL license. The Complete and Patch archives also include a build manifest and verification report.\n\nSHA-256 checksums:\n\n```text\n' \
-	"$version" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_SHA" >"$release_dir/notes.md"
-cat "$release_dir/SHA256SUMS" >>"$release_dir/notes.md"
-printf '```\n' >>"$release_dir/notes.md"
+(
+	cd "$release_dir"
+	printf 'Version %s, built and verified from commit [%s](%s/%s/commit/%s).\n\n' \
+		"$version" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_SHA"
+	cat <<'EOF'
+Download `sha1-fonts.tar.xz` and extract it.
+
+- Install the fonts in `complete/` for standalone use.
+- Use `patch/` with the corresponding Noto families.
+- Use the archive as a Nix flake to install the complete fonts with Nix or Home Manager.
+
+The archive includes the OFL license, build manifest and verification report.
+
+SHA-256
+
+```text
+EOF
+	sha256sum sha1-fonts.tar.xz
+	printf '```\n'
+) >"$release_dir/notes.md"
 
 if [[ $draft_exists == false ]]; then
 	gh release create "$tag" \
@@ -51,7 +67,7 @@ if [[ $draft_exists == false ]]; then
 		--draft
 fi
 
-gh release upload "$tag" "$release_dir/Sha1-Complete.tar.xz" "$release_dir/Sha1-Patch.tar.xz" "$release_dir/Sha1-Nix.tar.xz" --clobber
+gh release upload "$tag" "$release_dir/sha1-fonts.tar.xz" --clobber
 
 # 构建期间即使有后续推送，只要main仍使用该版本，就将它设为最新版
 latest=false

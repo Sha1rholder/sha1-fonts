@@ -4,38 +4,17 @@ shopt -s failglob
 
 release_dir="$PWD/Sha1/temp/release"
 mkdir -p "$release_dir"
-
 stage=$(mktemp -d "$release_dir/package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 
-# 固定归档顺序和元数据，使相同输入的压缩包摘要可复现
-pack_archive() {
-	tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-		-cJf "$release_dir/Sha1-$1.tar.xz" -C "$stage/$1" Sha1
-}
-
-for series in Complete Patch; do
-	kind=$(printf '%s' "$series" | tr '[:upper:]' '[:lower:]')
-	root="$stage/$series/Sha1"
-	mkdir -p "$root/$kind"
-	cp Sha1/"$kind"/*.otf "$root/$kind/"
-	cp Sha1/OFL.txt "$root/"
-	jq --arg prefix "$kind/" \
-		'.fonts |= map(select(.file | startswith($prefix)))' \
-		Sha1/manifest.json >"$root/manifest.json"
-	if [[ $kind == complete ]]; then
-		jq 'del(.fonts, .latin_styles)' Sha1/verification.json >"$root/verification.json"
-	else
-		jq 'del(.complete_fonts)' Sha1/verification.json >"$root/verification.json"
-	fi
-	pack_archive "$series"
+root="$stage/Sha1"
+install -Dm644 flake.nix flake.lock Sha1/{OFL.txt,manifest.json,verification.json} -t "$root"
+for kind in complete patch; do
+	install -Dm644 Sha1/"$kind"/*.otf -t "$root/$kind"
 done
 
-install -Dm644 flake.nix flake.lock Sha1/OFL.txt -t "$stage/Nix/Sha1"
-install -Dm644 Sha1/complete/*.otf -t "$stage/Nix/Sha1/fonts"
-pack_archive Nix
-
-(
-	cd "$release_dir"
-	sha256sum Sha1-{Complete,Nix,Patch}.tar.xz >SHA256SUMS
-)
+# 固定顺序和元数据。单块压缩让64MiB字典跨Sans和Mono复用中文轮廓
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u+rwX,go+rX,go-w' \
+	-cf - -C "$stage" Sha1 |
+	xz -T1 --lzma2=preset=9e,pb=0,lc=4 >"$stage/sha1-fonts.tar.xz"
+mv "$stage/sha1-fonts.tar.xz" "$release_dir/"

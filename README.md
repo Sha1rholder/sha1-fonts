@@ -29,18 +29,17 @@ Noto系列的字体补丁，对中英混输时的易混淆字符实现更高区�
 
 桌面字体使用OpenType可变字体格式（OTF，CFF2轮廓），需要支持CFF2的应用。升级时请先移除同名旧字体，避免系统加载旧版本
 
-从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)选择一个压缩包：
-- `Sha1-Complete.tar.xz`：可独立使用的完整字体
-- `Sha1-Patch.tar.xz`：需要搭配Noto系列字体使用的轻量补丁
-- `Sha1-Nix.tar.xz`：包含完整字体、Nix包和Home Manager模块的flake
+从[GitHub Releases](https://github.com/Sha1rholder/sha1-fonts/releases/latest)下载并解压`sha1-fonts.tar.xz`。直接使用时安装`Sha1/complete/`中的OTF。已有Noto且只想替换部分字形时，安装`Sha1/patch/`中的补丁，并在字体列表中将它排在对应的Noto字体之前
 
 ## Nix
+
+同一个压缩包也是Nix flake，默认安装全部5个完整字体。旧配置请将下载文件名改为`sha1-fonts.tar.xz`
 
 在系统flake中添加输入，复用已有的nixpkgs：
 
 ```nix
 inputs.sha1-fonts = {
-  url = "https://github.com/Sha1rholder/sha1-fonts/releases/latest/download/Sha1-Nix.tar.xz";
+  url = "https://github.com/Sha1rholder/sha1-fonts/releases/latest/download/sha1-fonts.tar.xz";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 ```
@@ -63,6 +62,8 @@ fonts.sha1 = {
 省略`setDefault`只安装字体，保留现有默认字体设置。也可以直接使用`sha1-fonts.packages.${pkgs.stdenv.hostPlatform.system}.default`
 
 运行`nix flake update sha1-fonts`更新到最新发布版。需要在其他机器上复现旧版时，将URL中的`latest/download`替换为`download/v版本号`，指向该版本的固定下载地址
+
+# 字形变化
 
 ## Sha1 Sans
 
@@ -122,20 +123,6 @@ Sha1 Serif = Sha1 Serif Patch + Noto Serif + Noto Serif SC
 - `*`: Noto Serif下移至中心与`-`持平
 - `…`: Noto Serif上移到和Noto Serif的`>`中间持平，与单个汉字同宽
 
-# 从源码构建
-
-安装uv、curl和带Python脚本支持的FontForge。安装HarfBuzz的`hb-shape`可同时验证整形结果
-
-```sh
-uv run --locked python src/main.py build
-```
-
-首次构建按[noto.lock.toml](noto.lock.toml)中的固定提交下载并校验上游文件。拉丁字体由[notofonts/latin-greek-cyrillic](https://github.com/notofonts/latin-greek-cyrillic)的Glyphs源码编译，简体中文字体直接使用[notofonts/noto-cjk](https://github.com/notofonts/noto-cjk)的SC可变OTF。仓库不存放字体文件，无需Git LFS
-
-在`Sha1/patch/`和`Sha1/complete/`中分别生成5个可变OTF。依赖更新、缓存和测试见[构建文档](src/README.md)，网页预览见[展示页文档](web/README.md)
-
 # 许可证与来源
 
-派生字体使用Sha1家族名称和PostScript名称，以SIL OFL 1.1发布。每个Release压缩包都包含构建生成的许可证`Sha1/OFL.txt`
-
-实现参考：[FontForge的Python脚本接口](https://fontforge.org/docs/scripting/python.html)、[FontForge字形接口](https://fontforge.org/docs/scripting/python/fontforge.html)和[fontTools变量字体构建模块](https://fonttools.readthedocs.io/en/latest/varLib/index.html)
+Sha1系列字体基于[Noto拉丁字体](https://github.com/notofonts/latin-greek-cyrillic)和[Noto简体中文字体](https://github.com/notofonts/noto-cjk)，以SIL OFL 1.1发布。压缩包内附许可证`Sha1/OFL.txt`

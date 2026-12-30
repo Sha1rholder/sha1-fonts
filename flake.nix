@@ -20,12 +20,12 @@
             };
           }
           ''
-            install -Dm644 ${./fonts}/*.otf -t "$out/share/fonts/opentype"
+            install -Dm644 ${./complete}/*.otf -t "$out/share/fonts/opentype"
             install -Dm644 ${./OFL.txt} "$out/share/doc/sha1-fonts/OFL.txt"
           '';
     in
     # Only the release archive includes prebuilt fonts.
-    if builtins.pathExists ./fonts then
+    if builtins.pathExists ./complete then
       {
         packages = forAllSystems (pkgs: {
           default = mkPackage pkgs;
