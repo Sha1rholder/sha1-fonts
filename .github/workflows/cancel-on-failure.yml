@@ -11,6 +11,7 @@ on:
 
 permissions:
   actions: write
+  contents: read
 
 jobs:
   cancel:
@@ -20,10 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # workflow_run使用默认分支的锁文件，不检出触发失败的PR
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - uses: cachix/install-nix-action@v32
+
       - name: Cancel sibling runs for the same push or PR revision
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+        shell: nix shell --inputs-from . nixpkgs#gh nixpkgs#jq -c bash -euo pipefail {0}
         run: |
           api="repos/$GITHUB_REPOSITORY/actions/runs"
           sha=$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")

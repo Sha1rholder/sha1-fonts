@@ -4,6 +4,7 @@ import io
 import json
 import unittest
 
+from fontTools.pens.recordingPen import RecordingPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
@@ -34,7 +35,8 @@ class WebAssets(unittest.TestCase):
 							},
 							source["axes"],
 						)
-						self.assertIn("gvar", font)
+						self.assertIn("CFF2", font)
+						self.assertEqual(font.sfntVersion, "OTTO")
 				self.assertEqual(ranges(seen), source["ranges"])
 
 	def test_fixed_samples_do_not_need_extra_shards(self):
@@ -53,7 +55,7 @@ class WebAssets(unittest.TestCase):
 			}
 			self.assertLessEqual(all_points & parser.points, base_points)
 
-	def test_patch_instances_match_ttf_after_conversion(self):
+	def test_patch_instances_match_otf_after_conversion(self):
 		from lib import FAMILIES, font_path
 
 		for family, config in FAMILIES.items():
@@ -77,14 +79,10 @@ class WebAssets(unittest.TestCase):
 								web_instance["hmtx"].metrics[name],
 								patch_instance["hmtx"].metrics[original],
 							)
-							self.assertEqual(
-								web_instance["glyf"][name].getCoordinates(
-									web_instance["glyf"]
-								),
-								patch_instance["glyf"][original].getCoordinates(
-									patch_instance["glyf"]
-								),
-							)
+							actual, expected = RecordingPen(), RecordingPen()
+							web_instance.getGlyphSet()[name].draw(actual)
+							patch_instance.getGlyphSet()[original].draw(expected)
+							self.assertEqual(actual.value, expected.value)
 
 	def test_only_woff2_and_all_licenses_are_packaged(self):
 		for source in self.manifest["fonts"].values():
@@ -92,7 +90,7 @@ class WebAssets(unittest.TestCase):
 				self.assertTrue(chunk["file"].startswith("fonts/"))
 				self.assertTrue(chunk["file"].endswith(".woff2"))
 		self.assertEqual(len(list((OUTPUT / "licenses").glob("*.txt"))), 6)
-		self.assertFalse(list(OUTPUT.rglob("*.ttf")))
+		self.assertEqual({p.suffix for p in (OUTPUT / "fonts").iterdir()}, {".woff2"})
 
 	def test_local_coverage_guard_covers_every_source(self):
 		points = {
@@ -102,6 +100,7 @@ class WebAssets(unittest.TestCase):
 			for point in range(start, end + 1)
 		}
 		with TTFont(OUTPUT / self.manifest["guard"]["file"]) as font:
+			self.assertIn("CFF ", font)
 			self.assertEqual(set(best_cmap(font)), points)
 			self.assertTrue(any(table.format == 12 for table in font["cmap"].tables))
 			self.assertEqual(

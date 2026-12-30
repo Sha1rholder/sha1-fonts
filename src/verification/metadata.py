@@ -3,6 +3,7 @@
 from typing import Any, cast
 
 import lib as sources
+import noto
 from lib import (
 	DIST,
 	complete_font_path,
@@ -31,6 +32,7 @@ def check_release_metadata(font, label: str) -> None:
 
 def check_manifest(manifest):
 	"""核验来源哈希以及发布家族样式的完整覆盖"""
+	require(manifest["upstream"] == noto.inputs(), "Noto lock changed")
 	require("version" not in manifest, "Unexpected manifest release version")
 	require(
 		manifest["sources_sha256"] == sources.source_hashes(), "Source hashes changed"
@@ -84,7 +86,10 @@ def check_font(font, key, config, italic, family_jobs, postscript_names):
 		f"Instance coverage: {key}",
 	)
 	require(
-		"gvar" in font and "HVAR" in font and "STAT" in font,
+		font.sfntVersion == "OTTO"
+		and "CFF2" in font
+		and "HVAR" in font
+		and "STAT" in font,
 		f"Missing variation tables: {key}",
 	)
 	check_release_metadata(font, label)

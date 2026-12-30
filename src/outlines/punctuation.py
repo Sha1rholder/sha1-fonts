@@ -50,7 +50,7 @@ def patch_punctuation(glyph, period, stem_top=None, dot_shift=0, ring_diameter=N
 		if stem_top is not None
 		else 0
 	)
-	layer = fontforge.layer(True)
+	layer = fontforge.layer(False)
 	for index, contour in enumerate(contours):
 		if index not in dots:
 			geometry.embolden_contour(contour, stroke)

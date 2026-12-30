@@ -1,7 +1,9 @@
 """为字重和字宽网格构造精确的轮廓与步进变化"""
 
-from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
-from fontTools.ttLib.tables.TupleVariation import TupleVariation
+from fontTools.fontBuilder import FontBuilder
+from fontTools.misc.psCharStrings import T2CharString
+from fontTools.ttLib import newTable
+from fontTools.ttLib.tables import otTables
 from fontTools.varLib.builder import buildVarData, buildVarRegionList, buildVarStore
 from fontTools.varLib.models import normalizeValue
 
@@ -19,9 +21,8 @@ def local_support(values, value, limits):
 	return tuple(normalizeValue(item, limits) for item in neighbors)
 
 
-def exact_grid_variations(font, jobs, masters, config):
+def exact_grid_variations(font, grid, config):
 	"""用整数网格差分避免多层增量舍入影响同字重来源"""
-	grid = {(job["weight"], job["width"]): master for job, master in zip(jobs, masters)}
 	weights = family_weights(config)
 	widths = list(WIDTHS)
 	terms = []
@@ -44,41 +45,44 @@ def exact_grid_variations(font, jobs, masters, config):
 				((400, 100), 1),
 			]
 		terms.append((support, coefficients))
-	advance_deltas = []
-	for name in font.getGlyphOrder():
-		coordinates = {
-			location: master["glyf"]._getCoordinatesAndControls(
-				name, master["hmtx"].metrics
-			)[0]
-			for location, master in grid.items()
-		}
-		variations = []
-		advances = []
-		for support, coefficients in terms:
-			delta = GlyphCoordinates([(0, 0)] * len(coordinates[(400, 100)]))
-			for location, coefficient in coefficients:
-				delta += coordinates[location] * coefficient
-			if any(x or y for x, y in delta):
-				variations.append(
-					TupleVariation(
-						support, [delta[index] for index in range(len(delta))]
-					)
-				)
-			advances.append(
-				sum(
-					grid[location]["hmtx"][name][0] * coefficient
-					for location, coefficient in coefficients
-				)
+
+	def deltas(values):
+		return [
+			sum(
+				values[location] * coefficient for location, coefficient in coefficients
 			)
-		font["gvar"].variations[name] = variations
-		advance_deltas.append(advances)
-	regions = buildVarRegionList(
-		[support for support, coefficients in terms],
-		[axis.axisTag for axis in font["fvar"].axes],
-	)
-	font["HVAR"].table.VarStore = buildVarStore(
+			for _, coefficients in terms
+		]
+
+	strings, advance_deltas = {}, []
+	for name in font.getGlyphOrder():
+		programs = {
+			loc: master["CFF2"].cff.topDictIndex[0].CharStrings[name].program
+			for loc, master in grid.items()
+		}
+		program = []
+		for operands in zip(*programs.values(), strict=True):
+			values = dict(zip(grid, operands))
+			default = values[(400, 100)]
+			program.append(default)
+			if any(isinstance(v, str) for v in operands):
+				if len(set(operands)) != 1:
+					raise ValueError(f"Incompatible master topology: {name}")
+			elif len(set(operands)) > 1:
+				program.extend(deltas(values))
+				program.extend([1, "blend"])
+		strings[name] = T2CharString(program=program)
+		advance_deltas.append(
+			deltas({loc: m["hmtx"][name][0] for loc, m in grid.items()})
+		)
+
+	supports = [support for support, _ in terms]
+	FontBuilder(font=font).setupCFF2(strings, regions=supports)
+	regions = buildVarRegionList(supports, ["wght", "wdth"])
+	font["HVAR"] = newTable("HVAR")
+	hvar = font["HVAR"].table = otTables.HVAR()  # ty: ignore[missing-attribute]  # fontTools运行时生成的表类型
+	hvar.Version = 0x00010000
+	hvar.VarStore = buildVarStore(
 		regions, [buildVarData(range(len(terms)), advance_deltas, optimize=False)]
 	)
-	font["HVAR"].table.AdvWidthMap = None
-	font["HVAR"].table.LsbMap = None
-	font["HVAR"].table.RsbMap = None
+	hvar.AdvWidthMap = hvar.LsbMap = hvar.RsbMap = None

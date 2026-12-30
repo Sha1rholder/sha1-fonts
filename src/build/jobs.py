@@ -1,6 +1,8 @@
 """准备供体实例并检查轮廓缓存覆盖的设计网格"""
 
+import hashlib
 from contextlib import nullcontext
+from functools import cache
 
 import lib as sources
 from lib import (
@@ -20,9 +22,16 @@ from lib import (
 	iter_styles,
 	patch_codepoints,
 	slanted_codepoints,
-	static_path,
 	variable_path,
 )
+
+
+@cache
+def source_fingerprint():
+	"""供体或许可证变化时禁止沿用旧轮廓"""
+	return hashlib.sha256(
+		"".join(sources.source_hashes().values()).encode()
+	).hexdigest()
 
 
 def outline_design(key: str, italic: bool) -> OutlineDesign:
@@ -34,6 +43,7 @@ def outline_design(key: str, italic: bool) -> OutlineDesign:
 		"punctuation_dot_shift": PUNCTUATION_DOT_SHIFT,
 		"punctuation_right_shift_fraction": PUNCTUATION_RIGHT_SHIFT_FRACTION,
 		"outline_design_version": OUTLINE_DESIGN_VERSION,
+		"source_fingerprint": source_fingerprint(),
 	}
 
 
@@ -48,6 +58,10 @@ def prepare_jobs(
 		sources.subset_font(
 			variable_path(config["source"], italic), tuple(map(ord, "*-.01>Ol|—…"))
 		) as base,
+		sources.subset_font(
+			variable_path(config["cjk"]),
+			(*PUNCTUATION, 0x6C, PUNCTUATION_TOP_REFERENCE),
+		) as cjk,
 		(
 			sources.subset_font(variable_path("Noto_Serif", italic), QUOTES)
 			if key != "serif"
@@ -60,12 +74,8 @@ def prepare_jobs(
 		) as em_dash,
 	):
 		for weight in family_weights(config):
-			cjk_path = work / f"cjk-{weight}.ttf"
-			with sources.subset_font(
-				static_path(config["cjk"], weight),
-				(*PUNCTUATION, 0x6C, PUNCTUATION_TOP_REFERENCE),
-			) as cjk:
-				cjk.save(cjk_path)
+			cjk_path = work / f"cjk-{weight}.otf"
+			sources.instantiate(cjk, weight, 100, cjk_path)
 			for width in WIDTHS:
 				stem = f"{weight}-{width:g}"
 				job: BuildJob = {
@@ -75,7 +85,7 @@ def prepare_jobs(
 					"weight": weight,
 					"width": width,
 					"base": sources.instantiate(
-						base, weight, width, work / f"base-{stem}.ttf"
+						base, weight, width, work / f"base-{stem}.otf"
 					),
 					"cjk": str(cjk_path),
 					"italic_angle": base["post"].italicAngle,
@@ -85,11 +95,11 @@ def prepare_jobs(
 				}
 				if quotes is not None:
 					job["quotes"] = sources.instantiate(
-						quotes, weight, width, work / f"quotes-{stem}.ttf"
+						quotes, weight, width, work / f"quotes-{stem}.otf"
 					)
 				if em_dash is not None:
 					job["em_dash"] = sources.instantiate(
-						em_dash, weight, width, work / f"em-dash-{stem}.ttf"
+						em_dash, weight, width, work / f"em-dash-{stem}.otf"
 					)
 				jobs.append(job)
 	return jobs

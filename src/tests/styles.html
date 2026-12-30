@@ -35,10 +35,10 @@
 			const stem = name.replaceAll(" ", "");
 			const weight = key === "serif" ? "200 900" : "100 900";
 			const patch = "../../Sha1/patch/Sha1" + stem + "Patch";
-			const noto = "../../Noto/Noto_" + name.replaceAll(" ", "_") + "/Noto" + stem;
+			const noto = "../../Sha1/temp/noto/Noto" + stem;
 			function register(alias, path, style = "normal") {
 				const suffix = style === "italic" ? "-Italic" : "";
-				const url = path + suffix + "-VariableFont_wdth,wght.ttf";
+				const url = path + suffix + (path === patch ? "-VariableFont_wdth,wght" : "") + ".otf";
 				document.fonts.add(new FontFace(alias, 'url("' + url + '")', {weight, style, stretch: "62.5% 100%"}));
 			}
 			register(key + "Patch", patch);

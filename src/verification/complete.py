@@ -4,7 +4,6 @@ import hashlib
 from itertools import product
 
 from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
 
 from lib import (
 	WEIGHTS,
@@ -12,11 +11,10 @@ from lib import (
 	FamilyConfig,
 	complete_font_path,
 	font_path,
-	subset_font,
 	variable_path,
 )
 
-from .geometry import best_cmap, require
+from .geometry import best_cmap, outline, require
 from .metadata import check_release_metadata
 
 
@@ -40,13 +38,13 @@ def verify_complete_family(config: FamilyConfig, italic: bool) -> dict:
 			set(best_cmap(complete)) == set(expected),
 			f"Complete coverage: {config['complete']} {italic}",
 		)
-		_require_source_samples(
-			path,
-			variable_path(config["source"], italic),
-			font_path(config, italic),
-			config,
-			italic,
-		)
+		for codepoint in best_cmap(patch):
+			_sample_matches(complete, patch, codepoint, config, tolerance=0.1)
+		_sample_matches(complete, base, 0x41, config, tolerance=1)
+		if not italic:
+			with TTFont(variable_path(config["cjk"])) as cjk:
+				for codepoint in map(ord, "中文漢"):
+					_sample_matches(complete, cjk, codepoint, config, tolerance=1)
 	report = {
 		"family": config["complete"],
 		"style": "italic" if italic else "normal",
@@ -73,7 +71,10 @@ def _require_metadata(font: TTFont, config: FamilyConfig, italic: bool) -> None:
 		f"Complete axes: {config['complete']}",
 	)
 	require(
-		"gvar" in font and "STAT" in font and "HVAR" not in font,
+		font.sfntVersion == "OTTO"
+		and "CFF2" in font
+		and "STAT" in font
+		and "HVAR" in font,
 		f"Complete variation tables: {config['complete']}",
 	)
 	require(
@@ -83,93 +84,37 @@ def _require_metadata(font: TTFont, config: FamilyConfig, italic: bool) -> None:
 	)
 
 
-def _require_source_samples(
-	complete_path,
-	base_path,
-	patch_path,
-	config: FamilyConfig,
-	italic: bool,
-) -> None:
-	"""比较补丁、拉丁来源和直立SC来源的代表性变量字形"""
-	for codepoint in (0x2A, 0x2D, 0x31, 0x2014, 0x2026):
-		_sample_matches(complete_path, patch_path, codepoint, config, italic)
-	_sample_matches(complete_path, base_path, 0x41, config, italic, tolerance=1)
-	if not italic:
-		_sample_matches(
-			complete_path,
-			variable_path(config["cjk"]),
-			0x4E2D,
-			config,
-			italic,
-			tolerance=2,
+def _sample_matches(complete, source, codepoint, config, tolerance):
+	"""直接在指定轴位置比较CFF2轮廓与HVAR步进"""
+	name = best_cmap(complete)[codepoint]
+	original = best_cmap(source)[codepoint]
+	axes = {a.axisTag for a in source["fvar"].axes}
+	positions = (
+		product((w for w in WEIGHTS if w >= config["minimum"]), WIDTHS)
+		if codepoint in (0x2A, 0x2D)
+		else product((config["minimum"], 400, 900), (100,))
+	)
+	for weight, width in positions:
+		location = {"wght": weight, "wdth": width}
+		reference = {k: v for k, v in location.items() if k in axes}
+		actual = outline(complete, name, location)
+		expected = outline(source, original, reference)
+		label = f"{config['complete']} {codepoint:04X} {location}"
+		require(
+			actual.flags == expected.flags
+			and actual.endPtsOfContours == expected.endPtsOfContours
+			and all(
+				abs(a - b) <= tolerance
+				for p, q in zip(actual.coordinates, expected.coordinates)
+				for a, b in zip(p, q)
+			),
+			f"Complete source outline: {label}",
 		)
-
-
-def _sample_matches(
-	complete_path,
-	source_path,
-	codepoint: int,
-	config: FamilyConfig,
-	italic: bool,
-	tolerance: int = 0,
-) -> None:
-	"""比较来源字形的轮廓和步进，星号与连字符覆盖全部命名位置"""
-	with (
-		subset_font(complete_path, (codepoint,)) as complete_subset,
-		subset_font(source_path, (codepoint,)) as source_subset,
-	):
-		source_axes = {axis.axisTag for axis in source_subset["fvar"].axes}
-		positions = (
-			product((w for w in WEIGHTS if w >= config["minimum"]), WIDTHS)
-			if codepoint in (0x2A, 0x2D)
-			else product((config["minimum"], 400, 900), (100,))
+		require(
+			abs(
+				complete.getGlyphSet(location=location)[name].width
+				- source.getGlyphSet(location=reference)[original].width
+			)
+			<= tolerance,
+			f"Complete source advance: {label}",
 		)
-		for weight, width in positions:
-			location = {"wght": weight, "wdth": width}
-			with (
-				instantiateVariableFont(
-					complete_subset,
-					location,
-					inplace=False,
-				) as complete_instance,
-				instantiateVariableFont(
-					source_subset,
-					{
-						axis: value
-						for axis, value in location.items()
-						if axis in source_axes
-					},
-					inplace=False,
-				) as source_instance,
-			):
-				complete_name = best_cmap(complete_instance)[codepoint]
-				source_name = best_cmap(source_instance)[codepoint]
-				complete_coordinates = complete_instance["glyf"][
-					complete_name
-				].getCoordinates(complete_instance["glyf"])[0]
-				source_coordinates = source_instance["glyf"][
-					source_name
-				].getCoordinates(source_instance["glyf"])[0]
-				require(
-					len(complete_coordinates) == len(source_coordinates)
-					and all(
-						abs(complete_value - source_value) <= tolerance
-						for complete_point, source_point in zip(
-							complete_coordinates, source_coordinates
-						)
-						for complete_value, source_value in zip(
-							complete_point, source_point
-						)
-					),
-					f"Complete source outline: {config['complete']} {codepoint:04X} {location}",
-				)
-				require(
-					all(
-						abs(complete_value - source_value) <= tolerance
-						for complete_value, source_value in zip(
-							complete_instance["hmtx"][complete_name],
-							source_instance["hmtx"][source_name],
-						)
-					),
-					f"Complete source advance: {config['complete']} {codepoint:04X} {location}",
-				)

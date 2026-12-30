@@ -4,9 +4,9 @@ import unittest
 
 from fontTools.ttLib import TTFont
 
-from lib import FAMILIES, font_path, static_path, variable_path
+from lib import FAMILIES, TEMP, font_path, variable_path
 from verification.custom import check_o
-from verification.geometry import best_cmap
+from verification.geometry import best_cmap, outline, replace_outline
 from verification.latin import (
 	check_asterisk_alignment,
 	check_ellipsis,
@@ -16,7 +16,7 @@ from verification.latin import (
 )
 from verification.punctuation import check_punctuation
 
-CJK_REGULAR = static_path("Noto_Sans_SC", 400)
+CJK_REGULAR = TEMP / "sans/normal/cjk-400.otf"
 
 
 class GlyphTests(unittest.TestCase):
@@ -47,10 +47,12 @@ class GlyphTests(unittest.TestCase):
 			TTFont(font_path(FAMILIES["serif"])) as patch,
 			TTFont(variable_path("Noto_Serif")) as base,
 		):
-			points = patch["glyf"][best_cmap(patch)[0x31]].coordinates
+			glyph = outline(patch, best_cmap(patch)[0x31])
+			points = glyph.coordinates
 			for index, (x, y) in enumerate(points):
 				if y < 100:
 					points[index] = (x + 20, y)
+			replace_outline(patch, best_cmap(patch)[0x31], glyph)
 			with self.assertRaisesRegex(AssertionError, "Source outline was changed"):
 				check_one(patch, base, "serif", "changed foot")
 
@@ -59,10 +61,11 @@ class GlyphTests(unittest.TestCase):
 			TTFont(font_path(FAMILIES["mono"])) as patch,
 			TTFont(variable_path("Noto_Sans")) as base,
 		):
-			glyph = patch["glyf"][best_cmap(patch)[0x2014]]
+			glyph = outline(patch, best_cmap(patch)[0x2014])
 			for index in range(glyph.endPtsOfContours[0] + 1, len(glyph.coordinates)):
 				x, y = glyph.coordinates[index]
 				glyph.coordinates[index] = (x + 20, y)
+			replace_outline(patch, best_cmap(patch)[0x2014], glyph)
 			with self.assertRaisesRegex(AssertionError, "Em dash dot center"):
 				check_em_dash(patch, base, "shifted dot")
 
@@ -79,10 +82,11 @@ class GlyphTests(unittest.TestCase):
 			TTFont(font_path(FAMILIES["sans"])) as patch,
 			TTFont(CJK_REGULAR) as cjk,
 		):
-			glyph = patch["glyf"][best_cmap(patch)[0xFF1A]]
+			glyph = outline(patch, best_cmap(patch)[0xFF1A])
 			ring = glyph.coordinates[: glyph.endPtsOfContours[0] + 1]
 			center = (min(ring)[0] + max(ring)[0]) / 2
 			for index, (x, y) in enumerate(ring):
 				glyph.coordinates[index] = (center + (x - center) * 1.2, y)
+			replace_outline(patch, best_cmap(patch)[0xFF1A], glyph)
 			with self.assertRaisesRegex(AssertionError, "Comma-sized punctuation ring"):
 				check_punctuation(patch, cjk, "oversized colon")

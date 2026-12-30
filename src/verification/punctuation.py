@@ -13,27 +13,28 @@ from .geometry import (
 	contour_area,
 	contour_bounds,
 	ink_at,
+	outline,
 	require,
 )
 
 
 def check_punctuation(font, cjk, position):
 	"""核对加粗、顶线以及与逗号点头同宽的空心圆"""
-	period = cjk["glyf"][best_cmap(cjk)[0x3002]]
+	period = outline(cjk, best_cmap(cjk)[0x3002])
 	period_boxes = sorted(
 		(contour_bounds(period, index) for index in range(period.numberOfContours)),
 		key=lambda box: box[2] - box[0],
 		reverse=True,
 	)
-	comma = font["glyf"][best_cmap(font)[0xFF0C]]
+	comma = outline(font, best_cmap(font)[0xFF0C])
 	_, bottom, _, top = bounds(font, 0xFF0C)
 	head_x = [x for x, y in comma.coordinates if y >= (bottom + top) / 2]
 	diameter = max(head_x) - min(head_x)
 	period_outer = period_boxes[0]
 	ring_scale = diameter / (period_outer[2] - period_outer[0])
 	for cp in (0xFF01, 0xFF0C, 0xFF1A, 0xFF1B, 0xFF1F):
-		glyph = font["glyf"][best_cmap(font)[cp]]
-		source = cjk["glyf"][best_cmap(cjk)[cp]]
+		glyph = outline(font, best_cmap(font)[cp])
+		source = outline(cjk, best_cmap(cjk)[cp])
 		boxes = [
 			contour_bounds(source, index) for index in range(source.numberOfContours)
 		]
@@ -158,8 +159,8 @@ def check_shifted_cjk_punctuation(font, cjk, position):
 	"""核对顿号和句号仅右移一个八分之一步进"""
 	for cp in (0x3001, 0x3002):
 		name = best_cmap(font)[cp]
-		glyph = font["glyf"][name]
-		source = cjk["glyf"][best_cmap(cjk)[cp]]
+		glyph = outline(font, name)
+		source = outline(cjk, best_cmap(cjk)[cp])
 		require(
 			glyph.numberOfContours == source.numberOfContours,
 			f"Shifted punctuation contours: {position} {cp:04X}",
@@ -178,8 +179,8 @@ def check_shifted_cjk_punctuation(font, cjk, position):
 def check_parentheses(font, cjk, position):
 	"""核对括号只缩小步进且横线准确连接字格五分点与主体"""
 	for cp in (0xFF08, 0xFF09):
-		glyph = font["glyf"][best_cmap(font)[cp]]
-		source = cjk["glyf"][best_cmap(cjk)[cp]]
+		glyph = outline(font, best_cmap(font)[cp])
+		source = outline(cjk, best_cmap(cjk)[cp])
 		original_width = cjk["hmtx"][best_cmap(cjk)[cp]][0]
 		width = font["hmtx"][best_cmap(font)[cp]][0]
 		require(

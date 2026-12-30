@@ -1,9 +1,12 @@
 [project]
 name = "sha1-fonts"
 version = "0.1.1"
-description = "Minimal Noto-derived variable font patches built with FontForge"
+description = "Build Sha1 variable OpenType fonts from Noto Glyphs sources and CFF2 fonts"
 requires-python = ">=3.15"
-dependencies = ["fonttools[woff]"]
+dependencies = [
+  "fontmake>=3.12.2",
+  "fonttools[woff]",
+]
 
 [dependency-groups]
 dev = [

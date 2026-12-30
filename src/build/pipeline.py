@@ -1,13 +1,12 @@
 """组织来源准备、FontForge轮廓处理、变量合成和发布清单"""
 
-import argparse
 import json
-import logging
 import subprocess
 
 import fontTools
 
 import lib as sources
+import noto
 from lib import (
 	COMPLETE,
 	DIST,
@@ -23,19 +22,6 @@ from . import complete, family
 from . import jobs as build_jobs
 
 
-def main() -> None:
-	"""解析构建参数并运行完整流水线"""
-	parser = argparse.ArgumentParser(description=__doc__)
-	parser.add_argument(
-		"--reuse-outlines",
-		action="store_true",
-		help="Reuse existing FontForge outlines for local development",
-	)
-	args = parser.parse_args()
-	logging.basicConfig(level=logging.ERROR)
-	build_fonts(reuse_outlines=args.reuse_outlines)
-
-
 def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 	"""准备或读取轮廓任务并检查缓存与当前设计一致"""
 	jobs_path = TEMP / "jobs.json"
@@ -49,7 +35,9 @@ def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 				flush=True,
 			)
 			jobs.extend(build_jobs.prepare_jobs(key, config, italic))
-		jobs_path.write_text(json.dumps(jobs, indent=2) + "\n", encoding="ascii")
+		jobs_path.unlink(missing_ok=True)
+		pending = TEMP / "pending.json"
+		pending.write_text(json.dumps(jobs, indent=2) + "\n", encoding="ascii")
 		with (TEMP / "fontforge.log").open("w", encoding="utf-8") as log:
 			subprocess.run(
 				[
@@ -57,13 +45,15 @@ def prepare_outlines(reuse_outlines: bool = False) -> list[BuildJob]:
 					"-lang=py",
 					"-script",
 					str(FONTFORGE_SCRIPT),
-					str(jobs_path),
+					"_outlines",
+					str(pending),
 				],
 				cwd=ROOT,
 				stdout=log,
 				stderr=subprocess.STDOUT,
 				check=True,
 			)
+		pending.replace(jobs_path)
 		print(f"FontForge patched {len(jobs)} masters", flush=True)
 	build_jobs.validate_jobs(jobs)
 	return jobs
@@ -73,6 +63,7 @@ def build_fonts(reuse_outlines: bool = False) -> None:
 	"""构建所有家族样式并确认来源未改写后发布清单"""
 	for directory in (TEMP, DIST, PATCH, COMPLETE):
 		directory.mkdir(parents=True, exist_ok=True)
+	noto.prepare()
 	before = sources.source_hashes()
 	jobs = prepare_outlines(reuse_outlines)
 	outputs = [
@@ -95,6 +86,7 @@ def build_fonts(reuse_outlines: bool = False) -> None:
 		.strip(),
 		"fonttools_version": fontTools.__version__,
 		"fonts": outputs,
+		"upstream": noto.inputs(),
 		"sources_sha256": before,
 	}
 	(DIST / "manifest.json").write_text(

@@ -20,7 +20,7 @@
             };
           }
           ''
-            install -Dm644 ${./fonts}/*.ttf -t "$out/share/fonts/truetype"
+            install -Dm644 ${./fonts}/*.otf -t "$out/share/fonts/opentype"
             install -Dm644 ${./OFL.txt} "$out/share/doc/sha1-fonts/OFL.txt"
           '';
     in
@@ -66,8 +66,11 @@
             packages = with pkgs; [
               python315
               uv
+              curl
               fontforge
               harfbuzz.dev
+              gh
+              gitMinimal
               jq
               xz
             ];

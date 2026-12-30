@@ -7,12 +7,14 @@
 从仓库根目录运行，首次使用需要先生成Patch：
 
 ```sh
-uv run python src/main.py build
-uv run python web/build.py
-uv run python -m http.server 8766 --bind 127.0.0.1 --directory dist
+uv run --locked python src/main.py build
+uv run --locked python web/build.py
+uv run --locked python -m http.server 8766 --bind 127.0.0.1 --directory dist
 ```
 
 打开[本地展示页](http://127.0.0.1:8766/)
+
+网页构建会自动准备[锁定的Noto来源](../noto.lock.toml)，与字体构建共用同一套供体和许可证。Patch和Noto子集使用CFF2轮廓，以WOFF2传输。字符覆盖检测字体使用静态CFF轮廓
 
 修改HTML、CSS或JS后重新运行网页构建。字体子集缓存位于`Sha1/temp/web-fonts/`，按来源文件、字符集和fontTools版本复用；生成的`dist/`和缓存不提交Git
 
@@ -45,7 +47,7 @@ PR从当前合并结果构建并验证字体，再构建和验证网页，不部
 ## 验证
 
 ```sh
-uv run python -m unittest discover -s web/tests
+uv run --locked python -m unittest discover -s web/tests
 ```
 
 测试验证真实WOFF2的覆盖、轴、补丁字形与来源一致性和许可证。浏览器中检查输入、主题、中文输入法、断网重试及移动布局
@@ -53,7 +55,7 @@ uv run python -m unittest discover -s web/tests
 可启动独立的浏览器验收服务，不影响正常预览或部署产物：
 
 ```sh
-uv run python web/tests/browser_server.py
+uv run --locked python web/tests/browser_server.py
 ```
 
 在`http://127.0.0.1:8767/`后选择`variable/`、`static/`、`none/`、`slow/`、`failure/`或`noapi/`

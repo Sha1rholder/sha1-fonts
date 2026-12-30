@@ -7,7 +7,7 @@ import fontforge  # ty: ignore[import-not-found]  # 由FontForge的Python运行�
 
 def rectangle(left, bottom, right, top):
 	"""创建顺时针矩形轮廓"""
-	contour = fontforge.contour(True)
+	contour = fontforge.contour(False)
 	for x, y in ((left, bottom), (left, top), (right, top), (right, bottom)):
 		contour += fontforge.point(x, y, True)
 	contour.closed = True
@@ -15,23 +15,27 @@ def rectangle(left, bottom, right, top):
 
 
 def circle(center_x, center_y, radius, clockwise=True):
-	"""用固定点序创建接近正圆的八段二次曲线"""
-	contour = fontforge.contour(True)
+	"""用四段三次贝塞尔曲线画圆，保持各母版的节点顺序"""
+	contour = fontforge.contour(False)
 	direction = -1 if clockwise else 1
-	for segment in range(8):
-		angle = -math.pi / 2 + direction * segment * math.pi / 4
-		control_angle = angle + direction * math.pi / 8
-		contour += fontforge.point(
-			center_x + math.cos(angle) * radius,
-			center_y + math.sin(angle) * radius,
-			True,
-		)
-		control_radius = radius / math.cos(math.pi / 8)
-		contour += fontforge.point(
-			center_x + math.cos(control_angle) * control_radius,
-			center_y + math.sin(control_angle) * control_radius,
-			False,
-		)
+	handle = radius * 4 / 3 * math.tan(math.pi / 8)
+	for index in range(4):
+		angle = -math.pi / 2 + direction * index * math.pi / 2
+		x, y = math.cos(angle), math.sin(angle)
+		for dx, dy, on_curve in (
+			(radius * x, radius * y, True),
+			(
+				radius * x - direction * handle * y,
+				radius * y + direction * handle * x,
+				False,
+			),
+			(
+				handle * x - direction * radius * y,
+				handle * y + direction * radius * x,
+				False,
+			),
+		):
+			contour += fontforge.point(center_x + dx, center_y + dy, on_curve)
 	contour.closed = True
 	return contour
 

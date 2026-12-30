@@ -11,7 +11,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 import lib as sources
 from lib import FAMILIES, QUOTES, font_path, italic_styles, variable_path
 
-from .geometry import best_cmap, bounds, require
+from .geometry import best_cmap, bounds, outline, replace_outline, require
 
 ITALIC_CODEPOINTS = {
 	"sans": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x6C, 0x7C, 0x2014, 0x2026, *QUOTES},
@@ -57,7 +57,7 @@ def check_italic_coverage(instance, upright, job):
 		if cp not in best_cmap(reference):
 			continue
 		name = best_cmap(instance)[cp]
-		glyph, original = instance["glyf"][name], reference["glyf"][name]
+		glyph, original = outline(instance, name), outline(reference, name)
 		if (
 			glyph.coordinates != original.coordinates
 			or glyph.endPtsOfContours != original.endPtsOfContours
@@ -125,9 +125,7 @@ def check_latin_styles():
 				# 原始Serif下划线跨字重共用轮廓，保留该来源设计
 				if cp != 0x5F:
 					outlines = [
-						instances[(font, weight)]["glyf"][name].getCoordinates(
-							instances[(font, weight)]["glyf"]
-						)[0]
+						outline(instances[(font, weight)], name).coordinates
 						for weight in (400, 700)
 					]
 					require(
@@ -160,10 +158,9 @@ def upright_geometry(instance, job):
 	slope = math.tan(math.radians(-job["italic_angle"]))
 	for cp in job["slanted_codepoints"]:
 		name = best_cmap(geometry)[cp]
-		glyph = geometry["glyf"][name]
+		glyph = outline(geometry, name)
 		_, bottom, _, top = bounds(geometry, cp)
 		for index, (x, y) in enumerate(glyph.coordinates):
 			glyph.coordinates[index] = (x - slope * (y - (bottom + top) / 2), y)
-		glyph.recalcBounds(geometry["glyf"])
-		geometry["hmtx"][name] = (geometry["hmtx"][name][0], glyph.xMin)
+		replace_outline(geometry, name, glyph)
 	return geometry

@@ -13,20 +13,21 @@ from typing import Any, cast
 
 from fontTools import __version__, subset
 from fontTools.fontBuilder import FontBuilder
-from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib import TTFont
-from fontTools.ttLib.woff2 import WOFF2FlavorData
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 OUTPUT = ROOT / "dist"
 sys.path.insert(0, str(ROOT / "src"))
+import noto
 from lib import (
 	EPOCH,
 	FAMILIES,
 	TEMP_ROOT,
 	font_path,
 	italic_styles,
+	license_paths,
 	patch_codepoints,
 	variable_path,
 )
@@ -157,31 +158,31 @@ def build_source(task):
 
 def coverage_guard(points, width):
 	"""检测字体通过size-adjust产生不同步进，确认本地字符覆盖"""
-	builder = FontBuilder(1000, isTTF=True)
-	points = sorted(points)
-	names = [f"u{point:x}" for point in points]
-	order = [".notdef", "guard", *names]
+	builder = FontBuilder(1000, isTTF=False)
+	# 循环使用一组连续GID，让cmap格式4在大字符集下仍可按区间压缩
+	names = [f"guard{i}" for i in range(256)]
+	order = [".notdef", *names]
 	builder.setupGlyphOrder(order)
-	pen = TTGlyphPen(None)
+	pen = T2CharStringPen(width, None)
 	pen.moveTo((50, 0))
 	pen.lineTo((width - 50, 0))
 	pen.lineTo((width - 50, 700))
 	pen.lineTo((50, 700))
 	pen.closePath()
-	glyph = pen.glyph()
-	component = TTGlyphPen({"guard": glyph})
-	component.addComponent("guard", (1, 0, 0, 1, 0, 0))
-	builder.setupGlyf(
+	builder.setupCFF(
+		f"Sha1CoverageGuard{width}",
+		{},
 		{
-			".notdef": TTGlyphPen(None).glyph(),
-			"guard": glyph,
-			**dict.fromkeys(names, component.glyph()),
-		}
+			".notdef": T2CharStringPen(width, None).getCharString(),
+			**dict.fromkeys(names, pen.getCharString()),
+		},
+		{},
 	)
-	builder.setupHorizontalMetrics(dict.fromkeys(order, (width, 0)))
+	builder.setupHorizontalMetrics(
+		{".notdef": (width, 0), **dict.fromkeys(names, (width, 50))}
+	)
 	builder.setupHorizontalHeader(ascent=1000, descent=-200)
-	# 保留BMP与完整Unicode兼容表；连续GID共享轮廓，WOFF2压缩重复组件
-	builder.setupCharacterMap(dict(zip(points, names)))
+	builder.setupCharacterMap({cp: names[cp % len(names)] for cp in sorted(points)})
 	builder.setupNameTable(
 		{
 			"familyName": f"Sha1 Coverage Guard {width}",
@@ -199,8 +200,6 @@ def coverage_guard(points, width):
 	head = cast(Any, builder.font["head"])
 	head.created = head.modified = EPOCH
 	builder.font.flavor = "woff2"
-	# 避免浏览器WOFF2解码器拒绝大量重复组件的glyf变换
-	builder.font.flavorData = WOFF2FlavorData(transformedTables=set())
 	buffer = io.BytesIO()
 	builder.font.save(buffer)
 	return buffer.getvalue()
@@ -221,6 +220,7 @@ def main():
 					)
 	if not (ROOT / "Sha1" / "OFL.txt").is_file():
 		raise SystemExit("Missing Sha1/OFL.txt; rebuild the fonts first")
+	noto.prepare()
 	parser = SampleText()
 	parser.feed((WEB / "index.html").read_text())
 	OUTPUT.mkdir(exist_ok=True)
@@ -287,10 +287,8 @@ def main():
 	for filename in ("index.html", "style.css", "app.js"):
 		shutil.copyfile(WEB / filename, OUTPUT / filename)
 	shutil.copyfile(ROOT / "Sha1" / "OFL.txt", OUTPUT / "licenses" / "Sha1-OFL.txt")
-	for license_file in sorted((ROOT / "Noto").glob("*/OFL.txt")):
-		shutil.copyfile(
-			license_file, OUTPUT / "licenses" / f"{license_file.parent.name}-OFL.txt"
-		)
+	for license_file in license_paths():
+		shutil.copyfile(license_file, OUTPUT / "licenses" / license_file.name)
 	used = {chunk["file"] for font in fonts.values() for chunk in font["chunks"]}
 	used.add(guard_file)
 	for artifact in (OUTPUT / "fonts").glob("*.woff2"):

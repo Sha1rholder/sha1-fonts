@@ -1,13 +1,9 @@
 """合成一个家族样式的变量字体与发布记录"""
 
-from fontTools.designspaceLib import (
-	AxisDescriptor,
-	DesignSpaceDocument,
-	InstanceDescriptor,
-	SourceDescriptor,
-)
+from typing import Any, cast
+
+from fontTools.fontBuilder import FontBuilder
 from fontTools.ttLib import TTFont
-from fontTools.varLib import build
 
 from lib import (
 	DIST,
@@ -29,37 +25,31 @@ from .stat import build_stat_table
 def build_family(config: FamilyConfig, jobs: list[BuildJob], italic: bool = False):
 	"""分别合成直立或斜体网格并保留同家族样式关联"""
 	original = TTFont(variable_path(config["source"], italic), recalcTimestamp=False)
-	designspace = DesignSpaceDocument()
-	for tag, label, minimum, default, maximum in (
-		("wght", "Weight", config["minimum"], 400, 900),
-		("wdth", "Width", 62.5, 100, 100),
-	):
-		axis = AxisDescriptor()
-		axis.tag, axis.name = tag, label
-		axis.minimum, axis.default, axis.maximum = minimum, default, maximum
-		designspace.addAxis(axis)
-	masters = []
+	masters = {}
+	instances = []
 	for job in jobs:
-		master = master_builder.master_font(job, config, original)
-		masters.append(master)
-		source = SourceDescriptor()
-		source.font = master
-		source.name = style_name(job["weight"], job["width"], italic)
-		source.location = {"Weight": job["weight"], "Width": job["width"]}
-		designspace.addSource(source)
-		instance = InstanceDescriptor()
-		instance.familyName = config["patch"]
-		instance.styleName = source.name
-		instance.postScriptFontName = (
-			config["patch"].replace(" ", "") + "-" + source.name.replace(" ", "")
+		location = job["weight"], job["width"]
+		masters[location] = master_builder.master_font(job, config, original)
+		style = style_name(*location, italic)
+		instances.append(
+			{
+				"location": {"wght": location[0], "wdth": location[1]},
+				"stylename": style,
+				"postscriptfontname": (config["patch"] + "-" + style).replace(" ", ""),
+			}
 		)
-		instance.location = dict(source.location)
-		designspace.addInstance(instance)
-	master_builder.check_topology(masters)
-	font, _, _ = build(designspace, optimize=False)
-	variations.exact_grid_variations(font, jobs, masters, config)
+	font = masters[(400, 100)]
+	FontBuilder(font=font).setupFvar(
+		[
+			("wght", config["minimum"], 400, 900, "Weight"),
+			("wdth", 62.5, 100, 100, "Width"),
+		],
+		instances,
+	)
+	variations.exact_grid_variations(font, masters, config)
 	font.recalcTimestamp = False
-	font["head"].created = font["head"].modified = EPOCH
+	head = cast(Any, font["head"])
+	head.created = head.modified = EPOCH
 	font["name"].setName(
 		config["patch"].replace(" ", "") + ("Italic" if italic else ""), 25, 3, 1, 0x409
 	)

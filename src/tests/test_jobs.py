@@ -43,3 +43,8 @@ class JobCacheTests(unittest.TestCase):
 		del self.jobs[0]["outline_design_version"]
 		with self.assertRaisesRegex(ValueError, "older style design"):
 			validate_jobs(self.jobs)
+
+	def test_outdated_sources(self):
+		self.jobs[0]["source_fingerprint"] = "stale"
+		with self.assertRaisesRegex(ValueError, "older style design"):
+			validate_jobs(self.jobs)

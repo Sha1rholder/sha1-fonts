@@ -18,61 +18,41 @@ def bezier(points, amount):
 	return points[0]
 
 
-def quadratic_segments(contour):
-	"""展开隐式中点并将来源轮廓转换为二次曲线段"""
-	points = [(point.x, point.y, point.on_curve) for point in contour]
-	expanded = []
-	for point, following in zip(points, points[1:] + points[:1]):
-		expanded.append(point)
-		if not point[2] and not following[2]:
-			expanded.append(
-				((point[0] + following[0]) / 2, (point[1] + following[1]) / 2, True)
-			)
-	start = next(index for index, point in enumerate(expanded) if point[2])
-	points = expanded[start:] + expanded[:start]
-	points.append(points[0])
-	segments = []
-	index = 0
-	while index < len(points) - 1:
-		first, following = points[index : index + 2]
-		if following[2]:
-			segments.append((first[:2], bezier((first, following), 0.5), following[:2]))
-			index += 1
-		else:
-			segments.append((first[:2], following[:2], points[index + 2][:2]))
-			index += 2
-	return segments
+def cubic_segments(contour):
+	"""读取圆环的原生三次曲线"""
+	points = list(contour)
+	start = next(i for i, p in enumerate(points) if p.on_curve)
+	points = points[start:] + points[:start]
+	segment = [(points[0].x, points[0].y)]
+	for p in points[1:] + points[:1]:
+		segment.append((p.x, p.y))
+		if p.on_curve:
+			yield segment
+			segment = [segment[-1]]
 
 
 def line_hits(segments, origin, direction):
-	"""求来源二次曲线与直线的交点"""
+	"""在圆环上求穿过字腔的直线与三次曲线的交点"""
 	hits = []
 	for segment in segments:
 		values = [
-			(point[0] - origin[0]) * direction[1]
-			- (point[1] - origin[1]) * direction[0]
-			for point in segment
+			(x - origin[0]) * direction[1] - (y - origin[1]) * direction[0]
+			for x, y in segment
 		]
-		a, b, c = (
-			values[0] - 2 * values[1] + values[2],
-			2 * (values[1] - values[0]),
-			values[0],
-		)
-		if abs(a) < 1e-8:
-			roots = [-c / b] if abs(b) > 1e-8 else []
-		else:
-			discriminant = b * b - 4 * a * c
-			roots = (
-				[
-					(-b - math.sqrt(discriminant)) / (2 * a),
-					(-b + math.sqrt(discriminant)) / (2 * a),
-				]
-				if discriminant >= 0
-				else []
-			)
-		for root in roots:
-			if -1e-8 <= root <= 1 + 1e-8:
-				hits.append(bezier(segment, min(1, max(0, root))))
+		if min(values) > 0 or max(values) < 0:
+			continue
+		low, high = 0, 1
+		if values[0] * values[-1] > 0:
+			continue
+		for _ in range(24):
+			t = (low + high) / 2
+			x, y = bezier(segment, t)
+			value = (x - origin[0]) * direction[1] - (y - origin[1]) * direction[0]
+			if value * values[0] > 0:
+				low = t
+			else:
+				high = t
+		hits.append(bezier(segment, high))
 	return hits
 
 
@@ -93,38 +73,30 @@ def add_point(contour, point, on_curve=True):
 	contour += fontforge.point(*point, on_curve)
 
 
-def add_quadratic(contour, middle, end):
-	"""用端点和曲线中点拟合一段二次曲线"""
-	start = contour[-1]
-	add_point(
-		contour,
-		(
-			2 * middle[0] - (start.x + end[0]) / 2,
-			2 * middle[1] - (start.y + end[1]) / 2,
-		),
-		False,
-	)
-	add_point(contour, end)
-
-
 def add_arc(contour, segments, center, radii, start, end):
-	"""用固定四十段二次曲线保留来源圆环的比例与笔画粗细"""
-	for index in range(40):
-		middle = radial_point(
-			segments, center, radii, start + (end - start) * (index + 0.5) / 40
-		)
-		point = radial_point(
-			segments, center, radii, start + (end - start) * (index + 1) / 40
-		)
-		add_quadratic(contour, middle, point)
+	"""用固定分段对原生圆环取样，在每段的两个三等分点拟合三次曲线"""
+	for i in range(16):
+		a = contour[-1]
+		b, c, d = [
+			radial_point(
+				segments, center, radii, start + (end - start) * (i + fraction) / 16
+			)
+			for fraction in (1 / 3, 2 / 3, 1)
+		]
+		for weights in ((-5, 18, -9, 2), (2, -9, 18, -5)):
+			control = tuple(
+				sum(k * v for k, v in zip(weights, values)) / 6
+				for values in zip((a.x, a.y), b, c, d)
+			)
+			add_point(contour, control, False)
+		add_point(contour, d)
 
 
 def add_cubic(contour, points):
-	"""用固定四段二次曲线逼近弯钩的三次曲线"""
-	for index in range(4):
-		add_quadratic(
-			contour, bezier(points, (index + 0.5) / 4), bezier(points, (index + 1) / 4)
-		)
+	"""直接保留弯钩的三次控制点"""
+	add_point(contour, points[1], False)
+	add_point(contour, points[2], False)
+	add_point(contour, points[3])
 
 
 def hook_curves(root, crown, shoulder, tangent, height):
@@ -191,9 +163,9 @@ def patch_o(target, base, job: BuildJob) -> None:
 		min(crown[1] - hairline * 0.65, inner_top - inner_height * 0.1),
 	)
 	shoulder_angle = math.radians(25)
-	result = fontforge.layer(True)
+	result = fontforge.layer(False)
 	for source, clockwise in ((outer, True), (inner, False)):
-		segments = quadratic_segments(source)
+		segments = list(cubic_segments(source))
 		cut = max(
 			line_hits(segments, upper_start, direction), key=lambda point: point[1]
 		)
@@ -208,7 +180,7 @@ def patch_o(target, base, job: BuildJob) -> None:
 			(after[0] - before[0]) / tangent_length,
 			(after[1] - before[1]) / tangent_length,
 		)
-		contour = fontforge.contour(True)
+		contour = fontforge.contour(False)
 		if clockwise:
 			add_point(contour, shoulder)
 			add_arc(

@@ -8,16 +8,16 @@ from fontTools.pens.pointInsidePen import PointInsidePen
 from fontTools.pens.recordingPen import RecordingPen
 from fontTools.pens.transformPen import TransformPen
 
-from .geometry import best_cmap, bounds, contour_glyph, require
+from .geometry import best_cmap, bounds, contour_glyph, outline, require
 
 
 def o_contours(font, transform):
 	"""记录去除设计倾角后的各轮廓以便独立测量"""
-	glyph = font["glyf"][best_cmap(font)[0x4F]]
+	glyph = outline(font, best_cmap(font)[0x4F])
 	contours = []
 	for index in range(glyph.numberOfContours):
 		pen = RecordingPen()
-		contour_glyph(glyph, index).draw(TransformPen(pen, transform), font["glyf"])
+		contour_glyph(glyph, index).draw(TransformPen(pen, transform))
 		contours.append(pen)
 	return contours
 
@@ -75,7 +75,7 @@ def check_bowl(actual, source, position):
 def check_o(font, base, position):
 	"""核验相连圆环、长斜笔、右上开口、空字腔和原生步进"""
 	name, source_name = best_cmap(font)[0x4F], best_cmap(base)[0x4F]
-	require(font["glyf"][name].numberOfContours == 2, f"O contour count: {position}")
+	require(outline(font, name).numberOfContours == 2, f"O contour count: {position}")
 	# 中间位置的来源度量与母版插值可能相差一个取整单位
 	require(
 		abs(font["hmtx"][name][0] - base["hmtx"][source_name][0]) <= 1,

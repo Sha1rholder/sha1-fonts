@@ -1,7 +1,6 @@
 """核验命名实例与静态母版的一致性并调度各类字形检查"""
 
 from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
 
 from build import masters
 from lib import BuildJob, FamilyConfig
@@ -19,8 +18,8 @@ def check_instance(
 ) -> None:
 	"""比较发布字体与母版并检查独立几何约束"""
 	position = f"{job['family']} {'Italic' if job['italic'] else 'Roman'} {job['weight']} {job['width']}"
-	instance = instantiateVariableFont(
-		font, {"wght": job["weight"], "wdth": job["width"]}, inplace=False
+	instance = interpolation.sample(
+		font, {"wght": job["weight"], "wdth": job["width"]}, rounded=True
 	)
 	expected = masters.master_font(job, config, original)
 	base = TTFont(job["base"])

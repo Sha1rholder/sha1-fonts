@@ -6,7 +6,6 @@ from copy import deepcopy
 
 from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.boundsPen import BoundsPen
-from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 
 from lib import QUOTES
 
@@ -19,6 +18,7 @@ from .geometry import (
 	contour_bounds,
 	contour_glyph,
 	ink_at,
+	outline,
 	require,
 )
 
@@ -26,8 +26,8 @@ from .geometry import (
 def check_quotes(font, quotes, family, position):
 	"""核对引号沿用对应样式的Serif轮廓并只作预期等宽适配"""
 	for cp in QUOTES:
-		glyph = font["glyf"][best_cmap(font)[cp]]
-		source = quotes["glyf"][best_cmap(quotes)[cp]]
+		glyph = outline(font, best_cmap(font)[cp])
+		source = outline(quotes, best_cmap(quotes)[cp])
 		require(
 			glyph.numberOfContours == source.numberOfContours,
 			f"Quote contour count: {position} {cp:04X}",
@@ -52,7 +52,7 @@ def check_quotes(font, quotes, family, position):
 
 def check_bar(font, base, position):
 	"""核对加长竖线的笔画、居中圆点和原步进"""
-	glyph = font["glyf"][best_cmap(font)[0x7C]]
+	glyph = outline(font, best_cmap(font)[0x7C])
 	require(glyph.numberOfContours == 2, f"Bar contour count: {position}")
 	stroke, dot = contour_bounds(glyph, 0), contour_bounds(glyph, 1)
 	source = bounds(base, 0x7C)
@@ -102,7 +102,7 @@ def stem_edges(glyph, height):
 def check_one(font, base, family, position):
 	"""独立核验实心尖顶、家族底横及收窄后的Sans步进"""
 	name, source_name = best_cmap(font)[0x31], best_cmap(base)[0x31]
-	glyph, source = deepcopy(font["glyf"][name]), deepcopy(base["glyf"][source_name])
+	glyph, source = deepcopy(outline(font, name)), deepcopy(outline(base, source_name))
 	require(
 		glyph.numberOfContours == (1 if family == "serif" else 2),
 		f"One flag/foot contour count: {position}",
@@ -114,9 +114,9 @@ def check_one(font, base, family, position):
 	)
 	offset = (advance - source_advance) / 2
 	slope = math.tan(math.radians(-base["post"].italicAngle))
-	for outline, shift in ((glyph, offset), (source, 0)):
-		for index, (x, y) in enumerate(outline.coordinates):
-			outline.coordinates[index] = (x - slope * y - shift, y)
+	for shape, shift in ((glyph, offset), (source, 0)):
+		for index, (x, y) in enumerate(shape.coordinates):
+			shape.coordinates[index] = (x - slope * y - shift, y)
 	_, bottom, _, top = bounds(base, 0x31)
 	height = top - bottom
 	body = contour_bounds(glyph, 0)
@@ -144,7 +144,7 @@ def check_one(font, base, family, position):
 	thickness = right - left
 	for index in range(glyph.numberOfContours):
 		pen = AreaPen()
-		contour_glyph(glyph, index).draw(pen, None)
+		contour_glyph(glyph, index).draw(pen)
 		require(pen.value < 0, f"One solid winding: {position}")
 	points = list(stem.coordinates)
 	peaks = [index for index, point in enumerate(points) if abs(point[1] - top) <= 1.1]
@@ -182,9 +182,7 @@ def check_one(font, base, family, position):
 			for index, point in enumerate(source.coordinates)
 			if point[1] < bottom + height * 0.4
 		]
-		lower.coordinates = GlyphCoordinates(
-			[source.coordinates[index] for index in indices]
-		)
+		lower.coordinates = [source.coordinates[index] for index in indices]
 		for index, source_index in enumerate(indices):
 			x, y = source.coordinates[source_index]
 			edge = min(max(x, left), right)
@@ -254,8 +252,8 @@ def check_mono_letters(font, base, position):
 			)
 	if 0x6C not in best_cmap(font):
 		return
-	ell = font["glyf"][best_cmap(font)[0x6C]]
-	source_l = base["glyf"][best_cmap(base)[0x6C]]
+	ell = outline(font, best_cmap(font)[0x6C])
+	source_l = outline(base, best_cmap(base)[0x6C])
 	middle = (source_l.yMin + source_l.yMax) / 2
 	edges = [
 		a[0]
@@ -270,7 +268,12 @@ def check_mono_letters(font, base, position):
 		len(ell.coordinates) == len(source_l.coordinates),
 		f"Mono l topology: {position}",
 	)
-	for actual, source in zip(ell.coordinates, source_l.coordinates):
+	# CFF闭合轮廓允许轮换起点，按顶端未修改的节点对齐
+	anchor = max(source_l.coordinates, key=lambda p: p[1])
+	offset = ell.coordinates.index(anchor) - source_l.coordinates.index(anchor)
+	for actual, source in zip(
+		ell.coordinates[offset:] + ell.coordinates[:offset], source_l.coordinates
+	):
 		expected_x = max(source[0], stem_left) if source[1] < middle else source[0]
 		require(
 			abs(actual[0] - expected_x) <= 1.1 and abs(actual[1] - source[1]) <= 1.1,
@@ -280,9 +283,9 @@ def check_mono_letters(font, base, position):
 
 def check_zero(font, base, family, position):
 	"""核对点零沿用本家族内外轮廓且圆点四周保留空隙"""
-	glyph = font["glyf"][best_cmap(font)[0x30]]
+	glyph = outline(font, best_cmap(font)[0x30])
 	require(glyph.numberOfContours == 3, f"Zero dot count: {position}")
-	source = base["glyf"][best_cmap(base)[0x30]]
+	source = outline(base, best_cmap(base)[0x30])
 	for actual_index, source_index in ((0, 0), (1, 2 if family == "mono" else 1)):
 		actual_contour = contour_glyph(glyph, actual_index)
 		source_contour = contour_glyph(source, source_index)
@@ -312,7 +315,7 @@ def check_zero(font, base, family, position):
 	)
 	check_source_points(
 		contour_glyph(glyph, 2),
-		base["glyf"][best_cmap(base)[0x2E]],
+		outline(base, best_cmap(base)[0x2E]),
 		scale_x=scale,
 		scale_y=scale,
 		offset_x=x - scale * (period[0] + period[2]) / 2,
@@ -333,8 +336,8 @@ def check_zero(font, base, family, position):
 def check_em_dash(font, base, position):
 	"""核对破折号保留来源横线及步进且中央圆点实心、突出横线"""
 	cp = 0x2014
-	glyph = font["glyf"][best_cmap(font)[cp]]
-	source = base["glyf"][best_cmap(base)[cp]]
+	glyph = outline(font, best_cmap(font)[cp])
+	source = outline(base, best_cmap(base)[cp])
 	require(
 		glyph.numberOfContours == source.numberOfContours + 1,
 		f"Em dash contour count: {position}",
@@ -397,8 +400,8 @@ def check_middle_alignment(font, base, position):
 		if codepoint == 0x2026:
 			continue
 		check_source_points(
-			font["glyf"][cmap[codepoint]],
-			base["glyf"][best_cmap(base)[codepoint]],
+			outline(font, cmap[codepoint]),
+			outline(base, best_cmap(base)[codepoint]),
 			offset_y=box[1] - source[1],
 		)
 		require(
@@ -417,13 +420,8 @@ def check_middle_alignment(font, base, position):
 def check_ellipsis(font, base, cjk, position):
 	"""独立核对省略号的汉字步进、三等分布局和原生圆点轮廓"""
 	cp = 0x2026
-	glyph = font["glyf"][best_cmap(font)[cp]]
-	source = deepcopy(base["glyf"][best_cmap(base)[cp]])
-	# Sans与Mono的原生省略号由句点引用组成，展开后逐个核验
-	source.coordinates, source.endPtsOfContours, source.flags = source.getCoordinates(
-		base["glyf"]
-	)
-	source.numberOfContours = len(source.endPtsOfContours)
+	glyph = outline(font, best_cmap(font)[cp])
+	source = deepcopy(outline(base, best_cmap(base)[cp]))
 	width = cjk["hmtx"][best_cmap(cjk)[0x4E2D]][0]
 	require(
 		font["hmtx"][best_cmap(font)[cp]][0] == width,
@@ -442,25 +440,25 @@ def check_ellipsis(font, base, cjk, position):
 	offset_y = (reference[1] + reference[3] - source_box[1] - source_box[3]) / 2
 	actual_dots, source_dots = (
 		sorted(
-			(contour_glyph(outline, index) for index in range(3)),
+			(contour_glyph(shape, index) for index in range(3)),
 			key=lambda contour: contour_bounds(contour, 0)[0],
 		)
-		for outline in (glyph, source)
+		for shape in (glyph, source)
 	)
 	for index, (actual, original) in enumerate(zip(actual_dots, source_dots)):
 		# 使用实际曲线边界，避免Italic控制点超出轮廓时误判圆心
 		pen = BoundsPen(None)
-		original.draw(pen, None)
+		original.draw(pen)
 		assert pen.bounds is not None
 		left, _, right, _ = pen.bounds
 		center = width * (2 * index + 1) / 6
 		offset_x = center - (left + right) / 2
-		original.coordinates = GlyphCoordinates(
-			[(x + offset_x, y + offset_y) for x, y in original.coordinates]
-		)
+		original.coordinates = [
+			(x + offset_x, y + offset_y) for x, y in original.coordinates
+		]
 		check_source_contour(actual, original)
 		pen = BoundsPen(None)
-		actual.draw(pen, None)
+		actual.draw(pen)
 		assert pen.bounds is not None
 		left, _, right, _ = pen.bounds
 		require(
@@ -472,7 +470,7 @@ def check_ellipsis(font, base, cjk, position):
 def check_sans_l(font, cjk, position):
 	"""核对Sans小写l保留中文来源的轮廓和步进"""
 	cmap, cjk_cmap = best_cmap(font), best_cmap(cjk)
-	check_source_points(font["glyf"][cmap[0x6C]], cjk["glyf"][cjk_cmap[0x6C]])
+	check_source_points(outline(font, cmap[0x6C]), outline(cjk, cjk_cmap[0x6C]))
 	require(
 		font["hmtx"][cmap[0x6C]][0] == cjk["hmtx"][cjk_cmap[0x6C]][0],
 		f"SC l advance: {position}",

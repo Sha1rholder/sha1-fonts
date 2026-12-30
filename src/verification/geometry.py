@@ -5,7 +5,79 @@ from copy import deepcopy
 from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.pointInsidePen import PointInsidePen
-from fontTools.pens.pointPen import PointToSegmentPen
+from fontTools.pens.pointPen import (
+	PointToSegmentPen,
+	ReverseContourPointPen,
+	SegmentToPointPen,
+)
+from fontTools.pens.roundingPen import RoundingPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+
+
+class Outline:
+	"""以FontForge的绕向记录三次轮廓，供单轮廓测量和几何变换"""
+
+	def __init__(self):
+		self.coordinates = []
+		self.flags = []
+		self.endPtsOfContours = []
+
+	@property
+	def numberOfContours(self):
+		return len(self.endPtsOfContours)
+
+	@property
+	def yMin(self):
+		return min(y for _, y in self.coordinates)
+
+	@property
+	def yMax(self):
+		return max(y for _, y in self.coordinates)
+
+	def beginPath(self, **kwargs):
+		pass
+
+	def addPoint(self, pt, segmentType, **kwargs):
+		self.coordinates.append(pt)
+		self.flags.append(segmentType is not None)
+
+	def endPath(self):
+		self.endPtsOfContours.append(len(self.coordinates) - 1)
+
+	def draw(self, pen, reverse=False):
+		points = PointToSegmentPen(pen)
+		if reverse:
+			points = ReverseContourPointPen(points)
+		start = 0
+		for end in self.endPtsOfContours:
+			points.beginPath()
+			for i in range(start, end + 1):
+				line = self.flags[i - 1 if i > start else end]
+				points.addPoint(
+					self.coordinates[i],
+					("line" if line else "curve") if self.flags[i] else None,
+				)
+			points.endPath()
+			start = end + 1
+
+
+def outline(font, name, location=None):
+	result = Outline()
+	font.getGlyphSet(location=location)[name].draw(
+		RoundingPen(
+			SegmentToPointPen(ReverseContourPointPen(result), guessSmooth=False),
+			roundFunc=lambda v: round(v, 6),
+		)
+	)
+	return result
+
+
+def replace_outline(font, name, glyph):
+	"""将验证所需的几何变换写回内存中的CFF2副本"""
+	pen = T2CharStringPen(None, None, roundTolerance=0, CFF2=True)
+	glyph.draw(pen, reverse=True)
+	strings = font["CFF2"].cff.topDictIndex[0].CharStrings
+	strings[name] = pen.getCharString(private=strings[name].private, optimize=False)
 
 
 def require(condition, message):
@@ -32,26 +104,15 @@ def bounds(font, codepoint):
 
 def contour_bounds(glyph, index):
 	"""测量指定轮廓的坐标边界"""
-	start = glyph.endPtsOfContours[index - 1] + 1 if index else 0
-	points = glyph.coordinates[start : glyph.endPtsOfContours[index] + 1]
-	return (
-		min(x for x, y in points),
-		min(y for x, y in points),
-		max(x for x, y in points),
-		max(y for x, y in points),
-	)
+	pen = BoundsPen(None)
+	contour_glyph(glyph, index).draw(pen)
+	return pen.bounds
 
 
 def contour_area(glyph, index):
-	"""积分计算单个二次轮廓的实际填充面积"""
-	start = glyph.endPtsOfContours[index - 1] + 1 if index else 0
-	end = glyph.endPtsOfContours[index] + 1
+	"""积分计算单个三次轮廓的实际填充面积"""
 	pen = AreaPen()
-	point_pen = PointToSegmentPen(pen)
-	point_pen.beginPath()
-	for point, flag in zip(glyph.coordinates[start:end], glyph.flags[start:end]):
-		point_pen.addPoint(tuple(point), "qcurve" if flag & 1 else None)
-	point_pen.endPath()
+	contour_glyph(glyph, index).draw(pen)
 	return abs(pen.value)
 
 
@@ -63,7 +124,6 @@ def contour_glyph(glyph, index):
 	result.coordinates = glyph.coordinates[start:end]
 	result.flags = glyph.flags[start:end]
 	result.endPtsOfContours = [end - start - 1]
-	result.numberOfContours = 1
 	return result
 
 
@@ -90,13 +150,9 @@ def check_source_points(actual, source, offset_x=0, offset_y=0, scale_x=1, scale
 
 
 def check_source_contour(actual, source):
-	"""核对独立来源轮廓并计入FontForge显式展开的二次曲线中点"""
-	flags = [flag & 1 for flag in source.flags]
-	implied = sum(
-		not left and not right for left, right in zip(flags, flags[1:] + flags[:1])
-	)
+	"""核对独立来源轮廓的控制点及拓扑"""
 	require(
-		len(actual.coordinates) == len(source.coordinates) + implied,
+		len(actual.coordinates) == len(source.coordinates),
 		"Source contour topology was changed",
 	)
 	check_source_points(actual, source)

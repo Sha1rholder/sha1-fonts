@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 EPOCH = 3856896000
-OUTLINE_DESIGN_VERSION = 13
+OUTLINE_DESIGN_VERSION = 14
 WEIGHTS = {
 	100: "Thin",
 	200: "ExtraLight",
@@ -47,6 +47,7 @@ class OutlineDesign(TypedDict):
 	punctuation_dot_shift: float
 	punctuation_right_shift_fraction: float
 	outline_design_version: int
+	source_fingerprint: str
 
 
 class BuildJob(OutlineDesign):
@@ -137,9 +138,9 @@ def style_name(weight: int, width: float, italic: bool = False) -> str:
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ROOT / "Noto"
 DIST = ROOT / "Sha1"
 TEMP_ROOT = DIST / "temp"
+SOURCES = TEMP_ROOT / "noto"
 TEMP = TEMP_ROOT / "build"
 PATCH = DIST / "patch"
 COMPLETE = DIST / "complete"
@@ -147,26 +148,23 @@ FONTFORGE_SCRIPT = ROOT / "src" / "main.py"
 
 
 def variable_path(directory: str, italic: bool = False) -> Path:
-	"""优先定位请求样式，来源没有斜体时保留直立字形"""
-	paths = sorted((SOURCES / directory).glob("*VariableFont*.ttf"))
-	if italic:
-		for path in paths:
-			if "Italic" in path.name:
-				return path
-	return next(path for path in paths if "Italic" not in path.name)
+	"""只读构建目录中的指定样式，缺少斜体时不能静默回退"""
+	style = "-Italic" if italic else ""
+	return SOURCES / f"{directory.replace('_', '')}{style}.otf"
 
 
-def static_path(directory: str, weight: int) -> Path:
-	"""返回指定字重的静态来源字体路径"""
-	name = directory.replace("_", "")
-	return SOURCES / directory / "static" / f"{name}-{WEIGHTS[weight]}.ttf"
+def license_paths():
+	for directory in sorted(
+		{c[k] for c in FAMILIES.values() for k in ("source", "cjk")}
+	):
+		yield SOURCES / f"{directory}-OFL.txt"
 
 
 def font_path(config: FamilyConfig, italic: bool = False) -> Path:
 	"""返回样式对应的发布文件路径"""
 	style = "-Italic" if italic else ""
 	return (
-		PATCH / f"{config['patch'].replace(' ', '')}{style}-VariableFont_wdth,wght.ttf"
+		PATCH / f"{config['patch'].replace(' ', '')}{style}-VariableFont_wdth,wght.otf"
 	)
 
 
@@ -175,16 +173,18 @@ def complete_font_path(config: FamilyConfig, italic: bool = False) -> Path:
 	style = "-Italic" if italic else ""
 	return (
 		COMPLETE
-		/ f"{config['complete'].replace(' ', '')}{style}-VariableFont_wdth,wght.ttf"
+		/ f"{config['complete'].replace(' ', '')}{style}-VariableFont_wdth,wght.otf"
 	)
 
 
 def source_hashes():
-	"""记录所有仓库字体和许可证的哈希"""
+	"""只计入受锁文件管理的来源，忽略旧缓存和无关文件"""
+	paths = {variable_path(c["source"], i) for _, c, i in iter_styles()}
+	paths.update(variable_path(c["cjk"]) for c in FAMILIES.values())
+	paths.update(license_paths())
 	return {
-		str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
-		for path in sorted(SOURCES.glob("Noto_*/**/*"))
-		if path.is_file() and (path.suffix == ".ttf" or path.name == "OFL.txt")
+		path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+		for path in sorted(paths)
 	}
 
 
@@ -205,11 +205,23 @@ def subset_font(path, codepoints):
 
 def instantiate(font, weight: int, width: float, path: Path) -> str:
 	"""保存临时静态来源并返回任务文件使用的路径"""
+	from fontTools.fontBuilder import FontBuilder
+	from fontTools.pens.t2CharStringPen import T2CharStringPen
 	from fontTools.varLib.instancer import instantiateVariableFont
 
+	location = {"wght": weight, "wdth": width}
 	with instantiateVariableFont(
-		font, {"wght": weight, "wdth": width}, inplace=False, optimize=False
+		font, {a.axisTag: location[a.axisTag] for a in font["fvar"].axes}, inplace=False
 	) as instance:
+		# FontForge对CID字体按子字体编码，改用具名的静态CFF供体
+		glyphs = instance.getGlyphSet()
+		strings = {}
+		for name in instance.getGlyphOrder():
+			pen = T2CharStringPen(instance["hmtx"][name][0], glyphs)
+			glyphs[name].draw(pen)
+			strings[name] = pen.getCharString(optimize=False)
+		del instance["CFF2"]
+		FontBuilder(font=instance).setupCFF("NotoDonor", {}, strings, {})
 		instance.save(path)
 	return str(path)
 
@@ -217,7 +229,7 @@ def instantiate(font, weight: int, width: float, path: Path) -> str:
 def copyright_text():
 	"""保留各来源版权声明并注明派生修改"""
 	lines = []
-	for path in sorted(SOURCES.glob("Noto_*/OFL.txt")):
+	for path in license_paths():
 		line = path.read_text(encoding="utf-8").splitlines()[0]
 		if line not in lines:
 			lines.append(line)
@@ -229,6 +241,6 @@ def copyright_text():
 
 def write_license():
 	"""为派生字体附上OFL"""
-	license_text = (SOURCES / "Noto_Sans" / "OFL.txt").read_text(encoding="utf-8")
+	license_text = (SOURCES / "Noto_Sans-OFL.txt").read_text(encoding="utf-8")
 	license_text = copyright_text() + "\n\n" + license_text.split("\n\n", 1)[1]
 	(DIST / "OFL.txt").write_text(license_text, encoding="utf-8")

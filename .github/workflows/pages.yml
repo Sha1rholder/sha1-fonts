@@ -5,10 +5,12 @@ on:
     paths:
       - "web/**"
       - "src/**"
+      - "flake.nix"
+      - "flake.lock"
       - "pyproject.toml"
       - "uv.lock"
-      - "Noto/**"
-      - ".gitattributes"
+      - "noto.lock.toml"
+      - ".github/actions/setup/**"
       - ".github/workflows/pages.yml"
   workflow_run:
     workflows:
@@ -24,7 +26,7 @@ permissions:
 
 defaults:
   run:
-    shell: bash
+    shell: nix develop --no-update-lock-file -c bash -euo pipefail {0}
 
 jobs:
   build:
@@ -40,27 +42,12 @@ jobs:
     outputs:
       artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      - name: Check out sources and LFS fonts
+      - name: Check out sources
         uses: actions/checkout@v7
         with:
-          lfs: true
           persist-credentials: false
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.2
-        with:
-          version: "0.x"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-
-      - name: Install FontForge and HarfBuzz for pull requests
-        if: github.event_name == 'pull_request'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y fontforge libharfbuzz-bin
-
-      - name: Install locked Python dependencies
-        run: uv sync --frozen
+      - uses: ./.github/actions/setup
 
       - name: Build and verify fonts from pull request
         if: github.event_name == 'pull_request'

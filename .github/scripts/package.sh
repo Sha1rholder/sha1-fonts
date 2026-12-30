@@ -18,7 +18,7 @@ for series in Complete Patch; do
 	kind=$(printf '%s' "$series" | tr '[:upper:]' '[:lower:]')
 	root="$stage/$series/Sha1"
 	mkdir -p "$root/$kind"
-	cp Sha1/"$kind"/*.ttf "$root/$kind/"
+	cp Sha1/"$kind"/*.otf "$root/$kind/"
 	cp Sha1/OFL.txt "$root/"
 	jq --arg prefix "$kind/" \
 		'.fonts |= map(select(.file | startswith($prefix)))' \
@@ -32,7 +32,7 @@ for series in Complete Patch; do
 done
 
 install -Dm644 flake.nix flake.lock Sha1/OFL.txt -t "$stage/Nix/Sha1"
-install -Dm644 Sha1/complete/*.ttf -t "$stage/Nix/Sha1/fonts"
+install -Dm644 Sha1/complete/*.otf -t "$stage/Nix/Sha1/fonts"
 pack_archive Nix
 
 (

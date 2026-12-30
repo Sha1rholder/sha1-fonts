@@ -1,0 +1,14 @@
+[latin]
+repository = "notofonts/latin-greek-cyrillic"
+revision = "2c06cdbe75ce8e1666e67d4cde87fc84c8b22ff3"
+sha256 = "d8f896b4e8f84fbb8597a3eb61aa6eb2ca5ffedfb86d5da34a1c1fcdf0e9e247"
+
+[cjk]
+repository = "notofonts/noto-cjk"
+revision = "f8d157532fbfaeda587e826d4cd5b21a49186f7c"
+
+[cjk.files]
+"Sans/Variable/OTF/Subset/NotoSansSC-VF.otf" = "d13ed01ec8aa45d6178999b648e96fb92150683e9f8e2a581f2acf208dcbe44b"
+"Serif/Variable/OTF/Subset/NotoSerifSC-VF.otf" = "71b4d3ded2d90ff43bb75a4e48cdbe170f0b8d5486dc89ff87f2a1728b56da64"
+"Sans/LICENSE" = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"
+"Serif/LICENSE" = "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2"

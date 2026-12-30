@@ -48,7 +48,7 @@ def dot_zero(glyph, period):
 			center_y - scale * (period_bottom + period_top) / 2,
 		)
 	)
-	layer = fontforge.layer(True)
+	layer = fontforge.layer(False)
 	layer += outer
 	layer += inside
 	glyph.foreground = layer
@@ -121,7 +121,7 @@ def serif_one_body(source, stem_left, stem_right, top, tip_x, tip_y, join_y):
 		and points[(index + 1) % len(points)].on_curve
 		and point.y > cut > points[(index + 1) % len(points)].y
 	)
-	contour = fontforge.contour(True)
+	contour = fontforge.contour(False)
 	for point in points[down + 1 :] + points[: up + 1]:
 		x = point.x
 		if x < stem_left:
@@ -132,7 +132,12 @@ def serif_one_body(source, stem_left, stem_right, top, tip_x, tip_y, join_y):
 	for x, y, on_curve in (
 		(stem_left, cut, True),
 		(stem_left, join_y, True),
-		(stem_left, tip_y - (top - bottom) * 0.04, False),
+		(stem_left, join_y + (tip_y - (top - bottom) * 0.04 - join_y) * 2 / 3, False),
+		(
+			stem_left + (tip_x - stem_left) / 3,
+			tip_y - (top - bottom) * 0.04 * 2 / 3,
+			False,
+		),
 		(tip_x, tip_y, True),
 		(stem_right, top, True),
 		(stem_right, cut, True),
@@ -177,13 +182,13 @@ def flag_one(glyph, angle, family):
 	# 只向左扩展旗尖，使外伸长度接近底横且不收窄已有旗头
 	reach = max((stem_left - left) * 0.4, (stem_left - foot_left) * 0.9)
 	tip_y, join_y = (top - height * part for part in (0.18, 0.3))
-	layer = fontforge.layer(True)
+	layer = fontforge.layer(False)
 	if family == "serif":
 		layer += serif_one_body(
 			stem, stem_left, stem_right, top, stem_left - reach, tip_y, join_y
 		)
 	else:
-		contour = fontforge.contour(True)
+		contour = fontforge.contour(False)
 		for x, y in (
 			(stem_right, bottom),
 			(stem_left, bottom),

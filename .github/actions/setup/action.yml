@@ -1,0 +1,18 @@
+name: Set up Nix for font builds
+description: Use the repository dev shell and cache Python and Noto dependencies
+runs:
+  using: composite
+  steps:
+    - uses: cachix/install-nix-action@v32
+
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cache/uv
+          Sha1/temp/downloads
+          Sha1/temp/noto
+        key: fonts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock', 'noto.lock.toml', 'uv.lock', 'src/noto.py') }}
+
+    - name: Install locked Python dependencies
+      shell: bash
+      run: nix develop --no-update-lock-file -c uv sync --locked

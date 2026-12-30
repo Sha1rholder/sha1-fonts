@@ -14,6 +14,10 @@ concurrency:
   # 后续推送不能挤掉正在等待发布的版本
   queue: max
 
+defaults:
+  run:
+    shell: nix develop --no-update-lock-file -c bash -euo pipefail {0}
+
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
@@ -22,26 +26,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Check out sources and LFS fonts
+      - name: Check out sources
         uses: actions/checkout@v7
         with:
-          lfs: true
           persist-credentials: false
 
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.2
-        with:
-          version: "0.x"
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-
-      - name: Install FontForge, HarfBuzz, and XZ Utils
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y fontforge libharfbuzz-bin xz-utils jq
-
-      - name: Install locked Python dependencies
-        run: uv sync --frozen
+      - uses: ./.github/actions/setup
 
       - name: Build and verify fonts
         run: uv run --frozen python src/main.py build
