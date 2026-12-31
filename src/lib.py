@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 EPOCH = 3856896000
-OUTLINE_DESIGN_VERSION = 19
+OUTLINE_DESIGN_VERSION = 20
 WEIGHTS = {
 	100: "Thin",
 	200: "ExtraLight",
@@ -19,6 +19,7 @@ WEIGHTS = {
 	900: "Black",
 }
 WIDTHS = {62.5: "ExtraCondensed", 75: "Condensed", 87.5: "SemiCondensed", 100: ""}
+BACKTICK_SIDE = 200  # 反引号倒正三角边长
 PUNCTUATION_TOP_REFERENCE = 0x4E2D  # 以同字重“中”的上界作为满高汉字顶线
 PUNCTUATION_DOT_SHIFT = 16
 PUNCTUATION_RIGHT_SHIFT = {"sans": 150, "serif": 150, "mono": 150, "terminal": 200}
@@ -68,8 +69,8 @@ class BuildJob(OutlineDesign):
 	output: str
 
 
-SANS_MODIFIED = (*map(ord, "*-01Ol|—…"), *QUOTES)
-SERIF_MODIFIED = (*map(ord, "*-01O|—…"), *SINGLE_QUOTES)
+SANS_MODIFIED = (*map(ord, "*-01Ol`|—…"), *QUOTES)
+SERIF_MODIFIED = (*map(ord, "*-01O`|—…"), *SINGLE_QUOTES)
 FAMILIES: dict[str, FamilyConfig] = {
 	"sans": {
 		"complete": "Sha1 Sans",

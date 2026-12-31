@@ -29,7 +29,10 @@ def sample(font, location, *, rounded=False, codepoints=None):
 	for cp, name in selected.items():
 		glyph = glyphs[cmap[cp]]
 		pen = T2CharStringPen(
-			None, glyphs, roundTolerance=0.5 if rounded and cp != 0x2D else 0, CFF2=True
+			None,
+			glyphs,
+			roundTolerance=0.5 if rounded and cp not in (0x2D, 0x60) else 0,
+			CFF2=True,
 		)
 		glyph.draw(pen)
 		strings[name] = pen.getCharString(optimize=False)
@@ -59,7 +62,7 @@ def check_intermediate(
 		}
 	source = subset_font(
 		variable_path(config["source"], jobs[0]["italic"]),
-		(0x31, 0x3E, 0x4F, 0x7C, 0x2014, 0x2026),
+		(0x31, 0x3E, 0x4F, 0x60, 0x7C, 0x2014, 0x2026),
 	)
 	em_dash = (
 		subset_font(variable_path("Noto_Sans"), (0x2014,))
@@ -113,6 +116,7 @@ def check_intermediate(
 				position = f"{config['complete']} {'Italic' if jobs[0]['italic'] else 'Roman'} {(low + high) / 2} {(narrow + wide) / 2}"
 				custom.check_o(instance, base, position)
 				latin.check_bar(instance, base, position)
+				latin.check_backtick(instance, base, position)
 				if 0x31 in best_cmap(instance):
 					latin.check_one(instance, base, jobs[0]["family"], position)
 				with sample(em_dash, location) as dash_base:

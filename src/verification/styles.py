@@ -13,8 +13,8 @@ from lib import FAMILIES, QUOTES, SINGLE_QUOTES, complete_font_path, italic_styl
 from .geometry import best_cmap, bounds, outline, replace_outline, require
 
 ITALIC_CODEPOINTS = {
-	"sans": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x6C, 0x7C, 0x2014, 0x2026, *QUOTES},
-	"serif": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x7C, 0x2014, 0x2026, *SINGLE_QUOTES},
+	"sans": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x60, 0x6C, 0x7C, 0x2014, 0x2026, *QUOTES},
+	"serif": {0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x60, 0x7C, 0x2014, 0x2026, *SINGLE_QUOTES},
 }
 SLANTED_CODEPOINTS = {
 	"sans": {0x6C},
@@ -102,6 +102,14 @@ def check_family_latin_styles(key, config, italic):
 		for cp in codepoints:
 			require(cp in cmap, f"Missing Latin glyph: {key} {cp:04X}")
 			name = cmap[cp]
+			if cp == 0x60:
+				for instance in instances.values():
+					left, _, right, _ = bounds(instance, cp)
+					require(
+						abs(right - left - sources.BACKTICK_SIDE) < 0.01,
+						f"Backtick side: {key}",
+					)
+				continue
 			# 原始Serif下划线跨字重共用轮廓，保留该来源设计
 			if cp == 0x5F:
 				continue

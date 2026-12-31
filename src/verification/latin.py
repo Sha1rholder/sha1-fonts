@@ -8,7 +8,7 @@ from fontTools.misc.roundTools import otRound
 from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.boundsPen import BoundsPen
 
-from lib import QUOTES, SINGLE_QUOTES
+from lib import BACKTICK_SIDE, QUOTES, SINGLE_QUOTES
 
 from .geometry import (
 	best_cmap,
@@ -393,6 +393,43 @@ def check_asterisk_alignment(font, position):
 	require(
 		abs(star[1] + star[3] - hyphen[1] - hyphen[3]) / 2 <= 0.51,
 		f"Asterisk alignment: {position}",
+	)
+
+
+def check_backtick(font, base, position):
+	"""核对反引号还原倾角后的形状和边长，以及原位置和步进"""
+	name, original = best_cmap(font)[0x60], best_cmap(base)[0x60]
+	glyph = outline(font, name)
+	require(
+		glyph.numberOfContours == 1
+		and len(glyph.coordinates) == 3
+		and all(glyph.flags),
+		f"Backtick triangle: {position}",
+	)
+	slope = math.tan(math.radians(-base["post"].italicAngle))
+	left, tip, right = sorted((x - slope * y, y) for x, y in glyph.coordinates)
+	sides = (math.dist(left, right), math.dist(left, tip), math.dist(right, tip))
+	require(
+		abs(left[1] - right[1]) < 0.01
+		and tip[1] < left[1]
+		and max(sides) - min(sides) < 0.01,
+		f"Backtick inverted equilateral: {position}",
+	)
+	box, source = bounds(font, 0x60), bounds(base, 0x60)
+	require(
+		all(
+			abs((box[i] + box[i + 2] - source[i] - source[i + 2]) / 2) <= 1.1
+			for i in (0, 1)
+		),
+		f"Backtick position: {position}",
+	)
+	require(
+		abs(sides[0] - BACKTICK_SIDE) < 0.01,
+		f"Backtick side: {position} {sides[0]} != {BACKTICK_SIDE}",
+	)
+	require(
+		abs(font["hmtx"][name][0] - base["hmtx"][original][0]) <= 1,
+		f"Backtick advance: {position}",
 	)
 
 

@@ -139,7 +139,10 @@ class Merger:
 				name,
 				[vs, "vsindex", *cs.program],
 				grid["hmtx"][name],
-				(outer << 16) | grid.getGlyphID(name),
+				# 反引号沿用拉丁供体的原始步进差分
+				self.advances[self.cmap[cp]]
+				if cp == 0x60
+				else (outer << 16) | grid.getGlyphID(name),
 			)
 		# 连字符直接复用加号的HVAR步进，避免中间字重、字宽的取整误差
 		self.advances[self.cmap[0x2D]] = self.advances[self.cmap[0x2B]]

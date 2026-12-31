@@ -54,7 +54,7 @@ def prepare_jobs(
 	work = TEMP / key / ("italic" if italic else "normal")
 	work.mkdir(parents=True, exist_ok=True)
 	jobs: list[BuildJob] = []
-	base_codepoints = tuple(map(ord, "*-.01>Ol|—…"))
+	base_codepoints = tuple(map(ord, "*-.01>Ol`|—…"))
 	if key == "serif":
 		base_codepoints = (*base_codepoints, *QUOTES)
 	with (

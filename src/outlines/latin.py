@@ -220,6 +220,8 @@ def patch_latin(target, base, cjk, quotes, job: BuildJob, em_dash) -> None:
 		transforms.align_middle(glyph, base[0x3E])
 		if codepoint == 0x2026:
 			fit_ellipsis(glyph, cjk[job["punctuation_top_reference"]].width)
+	# 保留反引号原始曲线，以便合成母版时定位倒三角中心
+	transforms.copy_glyph(target, base, 0x60)
 	mark_bar(transforms.copy_glyph(target, base, 0x7C), base)
 	mark_em_dash(transforms.copy_glyph(target, em_dash, 0x2014))
 	dot_zero(transforms.copy_glyph(target, base, 0x30), base[0x2E])

@@ -9,6 +9,7 @@ from verification.custom import check_o
 from verification.geometry import best_cmap, outline, replace_outline
 from verification.latin import (
 	check_asterisk_alignment,
+	check_backtick,
 	check_ellipsis,
 	check_em_dash,
 	check_hyphen,
@@ -22,6 +23,48 @@ CJK_REGULAR = TEMP / "sans/normal/cjk-400.otf"
 
 
 class GlyphTests(unittest.TestCase):
+	def test_original_backtick(self):
+		with (
+			TTFont(variable_path("Noto_Sans_Mono")) as base,
+			self.assertRaisesRegex(AssertionError, "Backtick triangle"),
+		):
+			check_backtick(base, base, "original")
+
+	def test_upright_backtick_in_italic(self):
+		with (
+			TTFont(complete_font_path(FAMILIES["sans"], italic=True)) as font,
+			TTFont(variable_path("Noto_Sans", italic=True)) as base,
+		):
+			name = best_cmap(font)[0x60]
+			glyph = outline(font, name)
+			left, tip, right = sorted(glyph.coordinates)
+			glyph.coordinates[glyph.coordinates.index(tip)] = (
+				(left[0] + right[0]) / 2,
+				tip[1],
+			)
+			replace_outline(font, name, glyph)
+			with self.assertRaisesRegex(
+				AssertionError, "Backtick inverted equilateral"
+			):
+				check_backtick(font, base, "upright in italic")
+
+	def test_oversized_backtick(self):
+		with (
+			TTFont(complete_font_path(FAMILIES["serif"], italic=True)) as font,
+			TTFont(variable_path("Noto_Serif", italic=True)) as base,
+		):
+			name = best_cmap(font)[0x60]
+			glyph = outline(font, name)
+			left, _, right = sorted(glyph.coordinates)
+			x0 = (left[0] + right[0]) / 2
+			y0 = (glyph.yMin + glyph.yMax) / 2
+			glyph.coordinates = [
+				(x0 + 1.1 * (x - x0), y0 + 1.1 * (y - y0)) for x, y in glyph.coordinates
+			]
+			replace_outline(font, name, glyph)
+			with self.assertRaisesRegex(AssertionError, "Backtick side"):
+				check_backtick(font, base, "oversized")
+
 	def test_original_mono_hyphen(self):
 		with (
 			TTFont(variable_path("Noto_Sans_Mono")) as base,

@@ -1,6 +1,7 @@
 """把轮廓JSON转换为静态母版并检查点序兼容性"""
 
 import json
+import math
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,6 +13,7 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.ttLib import TTFont
 
 from lib import (
+	BACKTICK_SIDE,
 	EPOCH,
 	BuildJob,
 	FamilyConfig,
@@ -43,9 +45,8 @@ def fit_hyphen(entry, original, job, fixed):
 	entry["width"] = otRound(advance)
 
 
-def make_glyph(contours, *, round_tolerance=0.5):
+def draw_contours(contours, pen):
 	"""把FontForge闭合轮廓翻转为PostScript方向，保留所有三次控制点"""
-	pen = T2CharStringPen(None, None, roundTolerance=round_tolerance, CFF2=True)
 	points = PointToSegmentPen(pen)
 	for contour in contours:
 		points.beginPath()
@@ -54,8 +55,33 @@ def make_glyph(contours, *, round_tolerance=0.5):
 			line = contour[(i + 1) % len(contour)][2]
 			points.addPoint((x, y), ("line" if line else "curve") if on_curve else None)
 		points.endPath()
+
+
+def make_glyph(contours, *, round_tolerance=0.5):
+	pen = T2CharStringPen(None, None, roundTolerance=round_tolerance, CFF2=True)
+	draw_contours(contours, pen)
 	# 各母版须保留相同的操作符，不能按单个母版的位置简化水平、垂直线
 	return pen.getCharString(optimize=False)
+
+
+def backtick_triangle(contours, italic_angle):
+	"""按指定边长绘制倒置正三角形，沿用供体外框中心和倾角"""
+	box = BoundsPen(None)
+	draw_contours(contours, box)
+	assert box.bounds is not None
+	left, bottom, right, top = box.bounds
+	x, y = (left + right) / 2, (bottom + top) / 2
+	half_side = BACKTICK_SIDE / 2
+	half_height = half_side * math.sqrt(3) / 2
+	# 以顶边为轴做水平错切，保持外框中心和填充面积不变
+	tip_x = x - 2 * half_height * math.tan(math.radians(-italic_angle))
+	return [
+		[
+			(x - half_side, y + half_height, True),
+			(x + half_side, y + half_height, True),
+			(tip_x, y - half_height, True),
+		]
+	]
 
 
 def master_font(job: BuildJob, config: FamilyConfig, original: TTFont) -> TTFont:
@@ -72,7 +98,10 @@ def master_font(job: BuildJob, config: FamilyConfig, original: TTFont) -> TTFont
 			fit_hyphen(entry, original, job, config.get("terminal", False))
 		elif config.get("terminal"):
 			terminal.fit_master(cp, entry)
-		glyph = make_glyph(entry["contours"], round_tolerance=0 if cp == 0x2D else 0.5)
+		contours = entry["contours"]
+		if cp == 0x60:
+			contours = backtick_triangle(contours, job["italic_angle"])
+		glyph = make_glyph(contours, round_tolerance=0 if cp in (0x2D, 0x60) else 0.5)
 		glyphs[name] = glyph
 		metrics[name] = (entry["width"], 0)
 	original_head = cast(Any, original["head"])
