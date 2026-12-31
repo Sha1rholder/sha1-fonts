@@ -29,7 +29,7 @@ def sample(font, location, *, rounded=False, codepoints=None):
 	for cp, name in selected.items():
 		glyph = glyphs[cmap[cp]]
 		pen = T2CharStringPen(
-			None, glyphs, roundTolerance=0.5 if rounded else 0, CFF2=True
+			None, glyphs, roundTolerance=0.5 if rounded and cp != 0x2D else 0, CFF2=True
 		)
 		glyph.draw(pen)
 		strings[name] = pen.getCharString(optimize=False)
@@ -46,7 +46,6 @@ def check_intermediate(
 	font,
 	config: FamilyConfig,
 	jobs: list[BuildJob],
-	original,
 	masters: dict[tuple[int, float], TTFont] | None = None,
 ) -> int:
 	"""核对每个网格中心等于四个角母版的双线性平均"""
@@ -55,9 +54,7 @@ def check_intermediate(
 	owned_masters = masters is None
 	if masters is None:
 		masters = {
-			(job["weight"], job["width"]): master_builder.master_font(
-				job, config, original
-			)
+			(job["weight"], job["width"]): master_builder.master_font(job, config, font)
 			for job in jobs
 		}
 	source = subset_font(
@@ -73,9 +70,11 @@ def check_intermediate(
 	count = 0
 	for low, high in pairwise(weights):
 		for narrow, wide in pairwise(widths):
+			location = {"wght": (low + high) / 2, "wdth": (narrow + wide) / 2}
+			latin.check_hyphen(font, location)
 			instance = sample(
 				font,
-				{"wght": (low + high) / 2, "wdth": (narrow + wide) / 2},
+				location,
 				codepoints=jobs[0]["codepoints"],
 			)
 			corners = [
@@ -90,7 +89,6 @@ def check_intermediate(
 					box[0] < box[2] and box[1] < box[3] and width > 0,
 					f"Invalid intermediate: {config['complete']} {cp:04X}",
 				)
-				location = {"wght": (low + high) / 2, "wdth": (narrow + wide) / 2}
 				actual = outline(instance, name)
 				references = [outline(corner, name) for corner in corners]
 				for index, point in enumerate(actual.coordinates):
@@ -111,19 +109,13 @@ def check_intermediate(
 					<= 1,
 					f"Intermediate advance: {config['complete']} {cp:04X}",
 				)
-			with sample(
-				source,
-				{"wght": (low + high) / 2, "wdth": (narrow + wide) / 2},
-			) as base:
+			with sample(source, location) as base:
 				position = f"{config['complete']} {'Italic' if jobs[0]['italic'] else 'Roman'} {(low + high) / 2} {(narrow + wide) / 2}"
 				custom.check_o(instance, base, position)
 				latin.check_bar(instance, base, position)
 				if 0x31 in best_cmap(instance):
 					latin.check_one(instance, base, jobs[0]["family"], position)
-				with sample(
-					em_dash,
-					{"wght": (low + high) / 2, "wdth": (narrow + wide) / 2},
-				) as dash_base:
+				with sample(em_dash, location) as dash_base:
 					latin.check_em_dash(instance, dash_base, position)
 				latin.check_asterisk_alignment(instance, position)
 				latin.check_ellipsis(instance, base, cjk, position)

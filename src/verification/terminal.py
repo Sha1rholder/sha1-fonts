@@ -16,6 +16,7 @@ from lib import (
 )
 
 from .geometry import best_cmap, contour_bounds, contour_glyph, outline, require
+from .latin import check_hyphen
 
 
 def check_metrics(font):
@@ -71,6 +72,7 @@ def check_grid(font, jobs):
 	with TTFont(complete_font_path(FAMILIES["mono"])) as ide:
 		for weight, width in positions + midpoints:
 			location = {"wght": weight, "wdth": width}
+			check_hyphen(font, location)
 			source = ide.getGlyphSet(location=location)
 			for cp in jobs[0]["codepoints"]:
 				name = best_cmap(font)[cp]

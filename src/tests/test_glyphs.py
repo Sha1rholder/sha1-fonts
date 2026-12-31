@@ -11,6 +11,7 @@ from verification.latin import (
 	check_asterisk_alignment,
 	check_ellipsis,
 	check_em_dash,
+	check_hyphen,
 	check_one,
 	check_zero,
 )
@@ -21,6 +22,22 @@ CJK_REGULAR = TEMP / "sans/normal/cjk-400.otf"
 
 
 class GlyphTests(unittest.TestCase):
+	def test_original_mono_hyphen(self):
+		with (
+			TTFont(variable_path("Noto_Sans_Mono")) as base,
+			self.assertRaisesRegex(AssertionError, "Hyphen width"),
+		):
+			check_hyphen(base, {"wght": 400, "wdth": 100})
+
+	def test_shifted_hyphen(self):
+		with TTFont(complete_font_path(FAMILIES["sans"], italic=True)) as font:
+			name = best_cmap(font)[0x2D]
+			glyph = outline(font, name)
+			glyph.coordinates = [(x + 2, y) for x, y in glyph.coordinates]
+			replace_outline(font, name, glyph)
+			with self.assertRaisesRegex(AssertionError, "Hyphen centering"):
+				check_hyphen(font, {"wght": 400, "wdth": 100})
+
 	def test_original_asterisk(self):
 		with (
 			TTFont(variable_path("Noto_Sans")) as base,

@@ -28,26 +28,25 @@ from .stat import build_stat_table
 def build_complete(config: FamilyConfig, jobs: list[BuildJob], italic: bool = False):
 	path = complete_font_path(config, italic)
 	path.parent.mkdir(parents=True, exist_ok=True)
-	with (
-		TTFont(variable_path(config["source"], italic), recalcTimestamp=False) as font,
-		family.build_grid(config, jobs, font) as grid,
-	):
+	with TTFont(variable_path(config["source"], italic), recalcTimestamp=False) as font:
 		axis = next(a for a in font["fvar"].axes if a.axisTag == "wght")
 		if axis.minValue != config["minimum"]:
 			instantiateVariableFont(
 				font, {"wght": (config["minimum"], 400, 900)}, inplace=True
 			)
-		merger = Merger(font)
-		if config.get("terminal"):
-			merger.fit_latin()
-		if not italic:
-			with TTFont(variable_path(config["cjk"])) as cjk:
-				merger.add_cjk(
-					cjk,
-					set(grid.getBestCmap() or {}),
-					fixed=config.get("terminal", False),
-				)
-		merger.overlay(grid)
+		# Serif裁剪字重轴会改变加号的轻字重轮廓，须在裁剪后测量
+		with family.build_grid(config, jobs, font) as grid:
+			merger = Merger(font)
+			if config.get("terminal"):
+				merger.fit_latin()
+			if not italic:
+				with TTFont(variable_path(config["cjk"])) as cjk:
+					merger.add_cjk(
+						cjk,
+						set(grid.getBestCmap() or {}),
+						fixed=config.get("terminal", False),
+					)
+			merger.overlay(grid)
 		merger.finish()
 		_finalize(font, config, italic)
 		if config.get("terminal"):
@@ -142,6 +141,8 @@ class Merger:
 				grid["hmtx"][name],
 				(outer << 16) | grid.getGlyphID(name),
 			)
+		# 连字符直接复用加号的HVAR步进，避免中间字重、字宽的取整误差
+		self.advances[self.cmap[0x2D]] = self.advances[self.cmap[0x2B]]
 
 	def fit_latin(self):
 		"""在Noto Mono的每个CFF2支撑点居中，窄体仍使用相同的步进"""

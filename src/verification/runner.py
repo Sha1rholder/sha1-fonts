@@ -100,9 +100,7 @@ def verify_family(
 			intermediate_count = terminal.check_grid(font, family_jobs)
 		else:
 			family_masters = {
-				(job["weight"], job["width"]): masters.master_font(
-					job, config, original
-				)
+				(job["weight"], job["width"]): masters.master_font(job, config, font)
 				for job in family_jobs
 			}
 			upright = TTFont(complete_font_path(config)) if italic else None
@@ -117,7 +115,7 @@ def verify_family(
 						expected=family_masters[(job["weight"], job["width"])],
 					)
 				intermediate_count = interpolation.check_intermediate(
-					font, config, family_jobs, original, masters=family_masters
+					font, config, family_jobs, masters=family_masters
 				)
 			finally:
 				if upright is not None:

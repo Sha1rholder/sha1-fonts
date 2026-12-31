@@ -4,6 +4,7 @@ import math
 from array import array
 from copy import deepcopy
 
+from fontTools.misc.roundTools import otRound
 from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.boundsPen import BoundsPen
 
@@ -252,8 +253,10 @@ def check_mono_letters(font, base, position):
 	for cp in (0x2A, 0x2D, 0x30, 0x31, 0x4F, 0x6C, 0x7C, *QUOTES):
 		if cp not in best_cmap(font):
 			continue
+		advance = font["hmtx"][best_cmap(font)[cp]][0]
+		# 连字符沿用加号的可变步进，静态供体的步进已取整
 		require(
-			font["hmtx"][best_cmap(font)[cp]][0] == width,
+			(otRound(advance) if cp == 0x2D else advance) == width,
 			f"Mono advance: {position} {cp:04X}",
 		)
 		if cp in QUOTES:
@@ -393,6 +396,34 @@ def check_asterisk_alignment(font, position):
 	)
 
 
+def check_hyphen(font, location):
+	"""直接比较成品中连字符与加号的可变步进、轮廓宽度和连字符左右留白"""
+	glyphs = font.getGlyphSet(location=location)
+	cmap = best_cmap(font)
+	hyphen, plus = glyphs[cmap[0x2D]], glyphs[cmap[0x2B]]
+	require(hyphen.width == plus.width, f"Hyphen advance: {location}")
+	pen = BoundsPen(glyphs)
+	hyphen.draw(pen)
+	assert pen.bounds is not None
+	left, _, right, _ = pen.bounds
+	require(abs(left + right - hyphen.width) <= 0.1, f"Hyphen centering: {location}")
+	pen = BoundsPen(glyphs)
+	plus.draw(pen)
+	assert pen.bounds is not None
+	require(
+		abs(right - left - (pen.bounds[2] - pen.bounds[0])) <= 0.1,
+		f"Hyphen width: {location}",
+	)
+
+
+def hyphen_ends(font):
+	"""分别测量连字符左右两端从下到上的向量"""
+	points = sorted(outline(font, best_cmap(font)[0x2D]).coordinates)
+	for pair in (points[:2], points[2:]):
+		(x0, y0), (x1, y1) = sorted(pair, key=lambda p: p[1])
+		yield x1 - x0, y1 - y0
+
+
 def check_middle_alignment(font, base, position):
 	"""核对星号与连字符的中心高度、形状和步进，以及省略号的对齐"""
 	check_asterisk_alignment(font, position)
@@ -410,6 +441,16 @@ def check_middle_alignment(font, base, position):
 			f"Middle alignment: {position} {codepoint:04X}",
 		)
 		if codepoint == 0x2026:
+			continue
+		if codepoint == 0x2D:
+			# 两端只作平移，核对笔画厚度与斜体两端的倾角
+			require(
+				all(
+					math.dist(a, b) <= 0.1
+					for a, b in zip(hyphen_ends(font), hyphen_ends(base))
+				),
+				f"Hyphen stroke: {position}",
+			)
 			continue
 		check_source_points(
 			outline(font, cmap[codepoint]),

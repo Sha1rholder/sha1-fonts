@@ -25,7 +25,7 @@
 - `（` `）`: Noto Sans SC步进设为700，保留原有括号轮廓和横线位置
 - `0`: Noto Sans改点零
 - `O`: 自定义艺术字体
-- `-`: Noto Sans上移到与`>`中间持平
+- `-`: Noto Sans上移至中心与`>`持平，视觉宽度和步进与`+`一致
 - `*`: Noto Sans下移至中心与`-`持平
 - `…`: Noto Sans上移到与`>`中间持平，与单个汉字同宽
 
@@ -44,7 +44,7 @@
 - `（` `）`: Noto Serif SC步进设为700，保留原有括号轮廓和横线位置
 - `0`: Noto Serif改点零
 - `O`: 自定义艺术字体
-- `-`: Noto Serif上移到和Noto Serif的`>`中间持平
+- `-`: Noto Serif上移至中心与`>`持平，视觉宽度和步进与`+`一致
 - `*`: Noto Serif下移至中心与`-`持平
 - `…`: Noto Serif上移到和Noto Serif的`>`中间持平，与单个汉字同宽
 
@@ -64,7 +64,7 @@
 - `（` `）`: Noto Sans SC步进改为700，保留原有括号轮廓和横线位置
 - `0`: Noto Sans Mono改点零
 - `O`: 自定义艺术字体
-- `-`: Noto Sans Mono上移到与`>`中间持平
+- `-`: Noto Sans Mono上移至中心与`>`持平，视觉宽度与`+`一致
 - `*`: Noto Sans Mono下移至中心与`-`持平
 - `…`: Noto Sans Mono上移到与`>`中间持平，与单个汉字同宽
 
@@ -86,7 +86,7 @@
 - `（` `）`: Noto Sans SC改2单位步进，在双格内对称外移并保留横线标记
 - `0`: Noto Sans Mono改点零
 - `O`: 自定义艺术字体
-- `-`: Noto Sans Mono上移到与`>`中间持平
+- `-`: Noto Sans Mono上移至中心与`>`持平，视觉宽度与`+`一致
 - `*`: Noto Sans Mono下移至中心与`-`持平
 - `…`: Noto Sans Mono缩小圆点并上移到与`>`中间持平，1单位步进
 

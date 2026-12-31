@@ -19,15 +19,17 @@ def check_instance(
 ) -> None:
 	"""比较发布字体与母版并检查独立几何约束"""
 	position = f"{job['family']} {'Italic' if job['italic'] else 'Roman'} {job['weight']} {job['width']}"
+	location = {"wght": job["weight"], "wdth": job["width"]}
+	latin.check_hyphen(font, location)
 	instance = interpolation.sample(
 		font,
-		{"wght": job["weight"], "wdth": job["width"]},
+		location,
 		rounded=True,
 		codepoints=job["codepoints"],
 	)
 	owned_expected = expected is None
 	if expected is None:
-		expected = masters.master_font(job, config, original)
+		expected = masters.master_font(job, config, font)
 	base = TTFont(job["base"])
 	cjk = TTFont(job["cjk"])
 	cmap = best_cmap(instance)
@@ -69,7 +71,7 @@ def check_instance(
 	if upright is not None:
 		with interpolation.sample(
 			upright,
-			{"wght": job["weight"], "wdth": job["width"]},
+			location,
 			rounded=True,
 			codepoints=job["codepoints"],
 		) as reference:
