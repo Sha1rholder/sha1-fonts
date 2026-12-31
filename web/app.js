@@ -2,15 +2,28 @@
 
 (() => {
 	const $ = (selector) => document.querySelector(selector);
+	// 每行共用一份样例，列顺序与表头一致
+	for (const row of document.querySelectorAll(".comparison tr[data-text]")) {
+		for (const kind of ["noto", "complete"]) {
+			const cell = row.insertCell();
+			cell.className = "specimen";
+			cell.dataset.family = row.closest("table").dataset.family;
+			cell.dataset.kind = kind;
+		}
+	}
 	const specimens = [...document.querySelectorAll(".specimen")];
-	const familyNames = {sans: "Sans", serif: "Serif", mono: "IDE", terminal: "Terminal"};
-	const kindNames = {complete: "Sha1完整字体", noto: "原版Noto"};
 	for (const specimen of specimens) {
-		specimen.setAttribute("role", "group");
-		specimen.setAttribute("aria-label", `${familyNames[specimen.dataset.family]} · ${kindNames[specimen.dataset.kind]}样本`);
+		const status = document.createElement("p");
+		status.className = "load-status";
+		status.setAttribute("role", "status");
+		status.textContent = "正在准备字体…";
+		const sample = document.createElement("div");
+		sample.className = "font-sample";
+		sample.hidden = true;
+		specimen.append(status, sample);
 	}
 	const input = $("#test-text");
-	const defaults = input.value;
+	const liveSpecimens = specimens.filter((item) => item.hasAttribute("data-live"));
 	const controls = { size: $("#font-size"), weight: $("#font-weight"), width: $("#font-width"), italic: $("#italic") };
 	const theme = $("#theme");
 	theme.value = document.documentElement.dataset.theme || "system";
@@ -27,9 +40,10 @@
 		for (const specimen of specimens) specimen.querySelector(".load-status").hidden = true;
 	}
 	if (!window.FontFace || !document.fonts) {
-		notice("当前浏览器无法确认字体加载状态，字体样本暂不显示；你仍可获取字体使用");
+		notice("浏览器不支持字体预览，仍可下载字体");
 		return;
 	}
+	for (const section of document.querySelectorAll("main > section")) section.hidden = false;
 
 	let manifest;
 	const faces = new Map();
@@ -214,7 +228,7 @@
 		const status = specimen.querySelector(".load-status");
 		const live = specimen.hasAttribute("data-live");
 		const chain = fontChain(specimen, live && controls.italic.checked);
-		const text = live ? input.value : specimen.dataset.text;
+		const text = live ? input.value : specimen.closest("[data-text]").dataset.text;
 		const prepared = prepareText(text, chain);
 		sample.hidden = true;
 		specimen.setAttribute("aria-busy", "true");
@@ -272,10 +286,11 @@
 		sample.style.fontVariationSettings = `"wght" ${live ? controls.weight.value : 400}, "wdth" ${live ? controls.width.value : 100}`;
 	}
 	function updateControls() {
-		document.documentElement.style.setProperty("--sample-size", `${controls.size.value}px`);
+		$("#try").style.setProperty("--sample-size", `${controls.size.value}px`);
 		$("#size-value").value = `${controls.size.value}px`;
 		$("#weight-value").value = controls.weight.value;
 		$("#width-value").value = `${controls.width.value}%`;
+		$("#width-note").hidden = controls.width.value === controls.width.defaultValue;
 		$("#italic-note").hidden = !controls.italic.checked;
 	}
 	let timer;
@@ -283,13 +298,13 @@
 	function updateLive() {
 		clearTimeout(timer);
 		// 立即隐藏旧文本并使旧Promise失效，防抖只延迟新请求
-		for (const specimen of specimens.filter((item) => item.hasAttribute("data-live"))) {
+		for (const specimen of liveSpecimens) {
 			specimen.revision = (specimen.revision || 0) + 1;
 			specimen.querySelector(".font-sample").hidden = true;
 			specimen.querySelector(".missing-note")?.remove();
 		}
 		if (!composing && manifest) timer = setTimeout(() => {
-			for (const specimen of specimens.filter((item) => item.hasAttribute("data-live"))) render(specimen);
+			for (const specimen of liveSpecimens) render(specimen);
 		}, 80);
 	}
 	input.addEventListener("compositionstart", () => { composing = true; });
@@ -298,14 +313,14 @@
 	controls.size.addEventListener("input", updateControls);
 	for (const control of [controls.weight, controls.width]) control.addEventListener("input", () => {
 		updateControls();
-		for (const specimen of specimens.filter((item) => item.hasAttribute("data-live"))) applyAxes(specimen.querySelector(".font-sample"));
+		for (const specimen of liveSpecimens) applyAxes(specimen.querySelector(".font-sample"));
 	});
 	controls.italic.addEventListener("input", () => { updateControls(); updateLive(); });
 	$("#reset").addEventListener("click", () => {
-		input.value = defaults;
-		controls.size.value = "28";
-		controls.weight.value = "400";
-		controls.width.value = "100";
+		input.value = input.defaultValue;
+		controls.size.value = controls.size.defaultValue;
+		controls.weight.value = controls.weight.defaultValue;
+		controls.width.value = controls.width.defaultValue;
 		controls.italic.checked = false;
 		updateControls();
 		updateLive();
