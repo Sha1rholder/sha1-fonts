@@ -76,8 +76,8 @@ class Handler(SimpleHTTPRequestHandler):
 			html = (DIST / "index.html").read_text()
 			if mode in FIXTURES:
 				html = html.replace(
-					'<script src="app.js" defer></script>',
-					f'<script>{FIXTURES[mode]}</script><script src="app.js" defer></script>',
+					"</head>",
+					f"<script>{FIXTURES[mode]}</script></head>",
 				)
 			data = html.encode()
 			self.send_response(200)

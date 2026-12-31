@@ -1,5 +1,6 @@
 """校验真实网页字体资产，防止子集遗漏或可变字体静态化"""
 
+import hashlib
 import io
 import json
 import unittest
@@ -21,6 +22,20 @@ class WebAssets(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
 		cls.manifest = json.loads((OUTPUT / "fonts.json").read_text())
+
+	def test_asset_urls_match_built_content(self):
+		for parent, reference, filename in (
+			("index.html", 'href="{}"', "style.css"),
+			("index.html", 'src="{}"', "app.js"),
+			("app.js", 'fetch("{}")', "fonts.json"),
+		):
+			with self.subTest(asset=filename):
+				content = (OUTPUT / parent).read_text(encoding="utf-8")
+				digest = hashlib.sha256((OUTPUT / filename).read_bytes()).hexdigest()[
+					:12
+				]
+				self.assertIn(reference.format(f"{filename}?v={digest}"), content)
+				self.assertNotIn(reference.format(filename), content)
 
 	def test_all_subsets_cover_manifest_and_keep_axes(self):
 		from lib import iter_styles

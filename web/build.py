@@ -217,6 +217,11 @@ def coverage_guard(points, width):
 	return buffer.getvalue()
 
 
+def versioned_url(filename: str) -> str:
+	digest = hashlib.sha256((OUTPUT / filename).read_bytes()).hexdigest()[:12]
+	return f"{filename}?v={digest}"
+
+
 def main():
 	if not (DIST / "OFL.txt").is_file():
 		raise SystemExit("Missing sha1-fonts/OFL.txt; rebuild the fonts first")
@@ -275,8 +280,15 @@ def main():
 		json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n",
 		encoding="utf-8",
 	)
-	for filename in ("index.html", "style.css", "app.js"):
-		shutil.copyfile(WEB / filename, OUTPUT / filename)
+	# 先更新脚本里的字体清单地址，再按最终产物计算页面引用的版本
+	script = (WEB / "app.js").read_text(encoding="utf-8")
+	script = script.replace('"fonts.json"', f'"{versioned_url("fonts.json")}"')
+	(OUTPUT / "app.js").write_text(script, encoding="utf-8")
+	shutil.copyfile(WEB / "style.css", OUTPUT / "style.css")
+	html = (WEB / "index.html").read_text(encoding="utf-8")
+	for filename in ("style.css", "app.js"):
+		html = html.replace(f'"{filename}"', f'"{versioned_url(filename)}"')
+	(OUTPUT / "index.html").write_text(html, encoding="utf-8")
 	shutil.copyfile(DIST / "OFL.txt", OUTPUT / "licenses" / "Sha1-OFL.txt")
 	for license_file in license_paths():
 		shutil.copyfile(license_file, OUTPUT / "licenses" / license_file.name)
